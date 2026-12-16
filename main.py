@@ -1,4 +1,6 @@
 import io
+import os
+import html
 import httpx
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -6,15 +8,24 @@ from telegram.ext import (
     CallbackQueryHandler, ContextTypes, filters,
 )
 
-BOT_TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
+BOT_TOKEN = os.environ.get("9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM") or input("Paste bot token: ").strip()
 API_URL = "https://scriptblox.com/api/script/search"
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Accept": "application/json",
+}
 
 
 async def search_scripts(name: str):
-    async with httpx.AsyncClient(timeout=15) as client:
-        r = await client.get(API_URL, params={"q": name, "max": 3})
-        r.raise_for_status()
-        return r.json().get("result", {}).get("scripts", [])[ 3:]
+    async with httpx.AsyncClient(timeout=20, headers=HEADERS,
+                                 follow_redirects=True) as client:
+        r = await client.get(API_URL, params={"q": name, "max": 10})
+        print(r.status_code, r.text[:200])
+        if r.status_code != 200:
+            raise RuntimeError(f"الموقع رجع الحالة {r.status_code}")
+        data = r.json()
+        return data.get("result", {}).get("scripts", [])[:3]
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -32,8 +43,8 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     try:
         scripts = await search_scripts(name)
-    except Exception:
-        await update.message.reply_text("صار خطأ في الاتصال بالموقع، جرب مرة ثانية.")
+    except Exception as e:
+        await update.message.reply_text(f"صار خطأ: {e}")
         return
 
     if not scripts:
@@ -44,10 +55,10 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     lines, buttons = [], []
     for i, s in enumerate(scripts):
+        title = s.get("title") or "بدون اسم"
         key_text = "🔑 بمفتاح" if s.get("key") else "✅ بدون مفتاح"
-        lines.append(f"{i + 1}. {s.get('title', 'بدون اسم')}\n   {key_text}")
-        buttons.append([InlineKeyboardButton(s.get("title", "بدون اسم")[:50],
-                                             callback_data=f"s:{i}")])
+        lines.append(f"{i + 1}. {title}\n   {key_text}")
+        buttons.append([InlineKeyboardButton(title[:50], callback_data=f"s:{i}")])
 
     await update.message.reply_text(
         "\n\n".join(lines),
@@ -65,13 +76,24 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     s = scripts[int(query.data.split(":")[1])]
-    code = s.get("script") or "السكريبت غير متوفر."
+    title = s.get("title") or ""
     key_text = "🔑 بمفتاح" if s.get("key") else "✅ بدون مفتاح"
-    caption = f"{s.get('title', '')}\n{key_text}"
+    caption = f"{title}\n{key_text}"
+    code = s.get("script")
+
+    if not code:
+        slug = s.get("slug", "")
+        await query.message.reply_text(
+            f"{caption}\n\nالكود ما جاء من الموقع، افتحه من هنا:\n"
+            f"https://scriptblox.com/script/{slug}"
+        )
+        return
 
     if len(code) < 3500:
-        await query.message.reply_text(f"{caption}\n\n`lua\n{code}\n```",
-                                       parse_mode="Markdown")
+        await query.message.reply_text(
+            f"{html.escape(caption)}\n\n<pre>{html.escape(code)}</pre>",
+            parse_mode="HTML",
+        )
     else:
         f = io.BytesIO(code.encode("utf-8"))
         f.name = "script.lua"
