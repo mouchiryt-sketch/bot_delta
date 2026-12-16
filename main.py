@@ -1,112 +1,120 @@
-import io
-import os
 import html
-import httpx
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import (
-    Application, CommandHandler, MessageHandler,
-    CallbackQueryHandler, ContextTypes, filters,
+import telebot
+from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+import cloudscraper
+
+TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
+bot = telebot.TeleBot(TOKEN)
+
+scraper = cloudscraper.create_scraper(
+    browser={'browser': 'chrome', 'platform': 'windows', 'desktop': True}
 )
+scripts_cache = {}
 
-BOT_TOKEN = os.environ.get("9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM") or input("Paste bot token: ").strip()
-API_URL = "https://scriptblox.com/api/script/search"
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                  "(KHTML, like Gecko) Chrome/120.0 Safari/537.36",
-    "Accept": "application/json",
-}
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    bot.reply_to(message, "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.")
 
-
-async def search_scripts(name: str):
-    async with httpx.AsyncClient(timeout=20, headers=HEADERS,
-                                 follow_redirects=True) as client:
-        r = await client.get(API_URL, params={"q": name, "max": 10})
-        print(r.status_code, r.text[:200])
-        if r.status_code != 200:
-            raise RuntimeError(f"الموقع رجع الحالة {r.status_code}")
-        data = r.json()
-        return data.get("result", {}).get("scripts", [])[:3]
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["waiting"] = True
-    await update.message.reply_text("اعطني اسم الماب:")
-
-
-async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.user_data.get("waiting"):
-        await update.message.reply_text("اكتب /start أول.")
+@bot.message_handler(func=lambda message: True)
+def search_scriptblox(message):
+    query = message.text.strip()
+    if query.startswith('/'):
         return
 
-    context.user_data["waiting"] = False
-    name = update.message.text.strip()
+    wait_msg = bot.reply_to(message, "🔍 جاري البحث في ScriptBlox...")
 
-    try:
-        scripts = await search_scripts(name)
-    except Exception as e:
-        await update.message.reply_text(f"صار خطأ: {e}")
+    # المسارات الكاملة والصحيحة للـ API
+    endpoints = [
+        ("https://scriptblox.com/api/script/search", {"q": query, "max": 10}),
+        ("https://scriptblox-api-proxy.vercel.app/api/search", {"q": query})
+    ]
+
+    headers = {
+        "Accept": "application/json"
+    }
+
+    data = None
+    last_error = ""
+
+    for url, params in endpoints:
+        try:
+            response = scraper.get(url, params=params, headers=headers, timeout=15)
+            response.raise_for_status()
+            
+            if response.text.strip().startswith("{"):
+                data = response.json()
+                break
+            else:
+                last_error = f"رد غير صالح من {url}"
+        except Exception as e:
+            last_error = str(e)
+            continue
+
+    if not data:
+        bot.edit_message_text(
+            f"⚠️ تعذر جلب البيانات.\nالسبب: <code>{html.escape(last_error)}</code>",
+            chat_id=message.chat.id,
+            message_id=wait_msg.message_id,
+            parse_mode="HTML"
+        )
         return
+
+    scripts = data.get("result", {}).get("scripts", [])
 
     if not scripts:
-        await update.message.reply_text("ما لقيت سكريبتات بهالاسم.")
+        bot.edit_message_text("❌ لم أجد أي سكربتات مطابقة لبحثك.", chat_id=message.chat.id, message_id=wait_msg.message_id)
         return
 
-    context.user_data["scripts"] = scripts
+    markup = InlineKeyboardMarkup()
+    
+    for item in scripts:
+        script_id = str(item.get("_id"))
+        title = item.get("title", "بدون عنوان")
+        game_name = item.get("game", {}).get("name", "عام")
+        is_key = "🔑" if item.get("key") else "🆓"
 
-    lines, buttons = [], []
-    for i, s in enumerate(scripts):
-        title = s.get("title") or "بدون اسم"
-        key_text = "🔑 بمفتاح" if s.get("key") else "✅ بدون مفتاح"
-        lines.append(f"{i + 1}. {title}\n   {key_text}")
-        buttons.append([InlineKeyboardButton(title[:50], callback_data=f"s:{i}")])
+        scripts_cache[script_id] = item
 
-    await update.message.reply_text(
-        "\n\n".join(lines),
-        reply_markup=InlineKeyboardMarkup(buttons),
+        btn_text = f"{is_key} {title} ({game_name})"
+        markup.add(InlineKeyboardButton(text=btn_text[:60], callback_data=f"sb_{script_id}"))
+
+    bot.edit_message_text(
+        f"✅ إليك أفضل النتائج لـ <b>{html.escape(query)}</b>\n(🆓 بدون مفتاح | 🔑 يحتاج مفتاح):",
+        chat_id=message.chat.id,
+        message_id=wait_msg.message_id,
+        reply_markup=markup,
+        parse_mode="HTML"
     )
 
+@bot.callback_query_handler(func=lambda call: call.data.startswith('sb_'))
+def send_selected_script(call):
+    script_id = call.data.split('_')[1]
+    item = scripts_cache.get(script_id)
 
-async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    await query.answer()
-
-    scripts = context.user_data.get("scripts")
-    if not scripts:
-        await query.message.reply_text("انتهت الجلسة، اكتب /start من جديد.")
+    if not item:
+        bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية البحث، ابحث مجدداً.", show_alert=True)
         return
 
-    s = scripts[int(query.data.split(":")[1])]
-    title = s.get("title") or ""
-    key_text = "🔑 بمفتاح" if s.get("key") else "✅ بدون مفتاح"
-    caption = f"{title}\n{key_text}"
-    code = s.get("script")
+    title = html.escape(item.get("title", "بدون عنوان"))
+    game = html.escape(item.get("game", {}).get("name", "عام"))
+    raw_code = item.get("script", "لا يوجد كود متاح")
+    views = item.get("views", 0)
 
-    if not code:
-        slug = s.get("slug", "")
-        await query.message.reply_text(
-            f"{caption}\n\nالكود ما جاء من الموقع، افتحه من هنا:\n"
-            f"https://scriptblox.com/script/{slug}"
-        )
-        return
+    text = (
+        f"🎮 <b>اللعبة:</b> {game}\n"
+        f"📜 <b>السكربت:</b> {title}\n"
+        f"👁 <b>المشاهدات:</b> {views}\n\n"
+        f"<pre><code class=\"language-lua\">{html.escape(raw_code)}</code></pre>"
+    )
 
-    if len(code) < 3500:
-        await query.message.reply_text(
-            f"{html.escape(caption)}\n\n<pre>{html.escape(code)}</pre>",
-            parse_mode="HTML",
-        )
+    if len(text) > 4000:
+        with open("script.txt", "w", encoding="utf-8") as f:
+            f.write(raw_code)
+        with open("script.txt", "rb") as f:
+            bot.send_document(call.message.chat.id, f, caption=f"📜 {item.get('title', 'script')}")
     else:
-        f = io.BytesIO(code.encode("utf-8"))
-        f.name = "script.lua"
-        await query.message.reply_document(f, caption=caption)
+        bot.send_message(call.message.chat.id, text, parse_mode="HTML")
 
+    bot.answer_callback_query(call.id)
 
-def main():
-    app = Application.builder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
-    app.add_handler(CallbackQueryHandler(on_button, pattern=r"^s:"))
-    app.run_polling()
-
-
-if __name__ == "__main__":
-    main()
+bot.infinity_polling()
