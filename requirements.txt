@@ -1,2 +1,6 @@
 pyTelegramBotAPI
 cloudscraper
+
+pyTelegramBotAPI
+cloudscraper
+requests
