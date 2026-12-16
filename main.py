@@ -13,7 +13,7 @@ scripts_cache = {}
 
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
-    bot.reply_to(message, "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.")
+    bot.reply_to(message, "اكتب اسم الماب يل تبي له سكربت وبجيبه لك فورا ")
 
 @bot.message_handler(func=lambda message: True)
 def search_scriptblox(message):
