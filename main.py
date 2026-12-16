@@ -172,7 +172,6 @@ def handle_text(message):
  waiting_for_search.discard(user_id)
  wait_msg = bot.reply_to(message, f"🤖 جاري البحث الذكي عن <b>{html.escape(query)}</b>...", parse_mode="HTML")
 
- # المسارات الصحيحة والكاملة للـ API
  endpoints = [
  ("https://scriptblox.com/api/v1/scripts/search", {"q": query, "max": 10}),
  ("https://scriptblox.com", {"q": query, "max": 10}),
@@ -228,4 +227,5 @@ def handle_text(message):
  send_script_card(message.chat.id, user_id, 0)
 
 
-bot.infinity_polling()
+if __name__ == "__main__":
+ bot.infinity_polling()
