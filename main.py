@@ -1,125 +1,143 @@
-
+𓆩 𝓨𝓐𝓩𝓐𝓝 𓆪 𝕻𝖃:
 import html
+import os
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import cloudscraper
 
 TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
+CHAT_ID = 8507769505
+
 bot = telebot.TeleBot(TOKEN)
+bot.remove_webhook()
 
 scraper = cloudscraper.create_scraper(
-    browser={'browser': 'chrome', 'platform': 'windows', 'desktop': True}
+    browser={"browser": "chrome", "platform": "windows", "desktop": True}
 )
-scripts_cache = {}
 
-@bot.message_handler(commands=['start'])
-def send_welcome(message):
-    bot.reply_to(message, "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.")
+user_results = {}
+script_payload_cache = {}
 
-@bot.message_handler(func=lambda message: True)
-def search_scriptblox(message):
-    query = message.text.strip()
-    if query.startswith('/'):
+
+def notify_startup():
+    if not CHAT_ID:
+        return
+    try:
+        bot.send_message(
+            CHAT_ID,
+            "✅ <b>تم تشغيل البوت بنجاح على السيرفر!</b>",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+
+
+def build_image_url(item):
+    game_obj = item.get("game") if isinstance(item.get("game"), dict) else {}
+    raw_img = str(game_obj.get("imageUrl") or item.get("image") or "").strip()
+    if raw_img.startswith("/"):
+        return f"https://scriptblox.com{raw_img}"
+    if raw_img.startswith("http://") or raw_img.startswith("https://"):
+        return raw_img
+    return ""
+
+
+def send_script_card(chat_id, user_id, index, message_id=None):
+    scripts = user_results.get(user_id, [])
+    if not scripts or index < 0 or index >= len(scripts):
         return
 
-    wait_msg = bot.reply_to(message, "🔍 جاري البحث في ScriptBlox...")
+    item = scripts[index] if isinstance(scripts[index], dict) else {}
+    title = html.escape(str(item.get("title") or "بدون عنوان"))
+    game_obj = item.get("game") if isinstance(item.get("game"), dict) else {}
+    game_name = html.escape(str(game_obj.get("name") or "عام"))
+    has_key = "نعم 🔑" if item.get("key") else "لا 🔓"
+    verified = "نعم ✅" if item.get("verified") else "لا ❌"
+    views = item.get("views", 0)
+    created_at = html.escape(str(item.get("createdAt") or "")[:10])
+    raw_code = str(item.get("script") or "لا يوجد كود متاح")
 
-    # المسارات الكاملة والصحيحة للـ API
-    endpoints = [
-        ("https://scriptblox.com/api/script/search", {"q": query, "max": 10}),
-        ("https://scriptblox-api-proxy.vercel.app/api/search", {"q": query})
-    ]
-
-    headers = {
-        "Accept": "application/json"
+    payload_key = f"{user_id}_{index}"
+    script_payload_cache[payload_key] = {
+        "title": str(item.get("title") or "script"),
+        "script": raw_code,
     }
 
-    data = None
-    last_error = ""
+    short_code = (
+        raw_code
+        if len(raw_code) <= 1800
+        else raw_code[:1800] + "\n-- ... (باقي السكربت في زر نسخ السكربت)"
+    )
+    escaped_code = html.escape(short_code)
 
-    for url, params in endpoints:
-        try:
-            response = scraper.get(url, params=params, headers=headers, timeout=15)
-            response.raise_for_status()
-            
-            if response.text.strip().startswith("{"):
-                data = response.json()
-                break
-            else:
-                last_error = f"رد غير صالح من {url}"
-        except Exception as e:
-            last_error = str(e)
-            continue
+    card_text = (
+        f"🔹 <b>العنوان:</b> {title}\n"
+        f"🎮 <b>الماب:</b> {game_name}\n"
+        f"🔐 <b>نظام مفاتيح:</b> {has_key}\n"
+        f"✅ <b>تم التحقق:</b> {verified}\n"
+        f"👁 <b>مشاهدات:</b> {views}\n"
+        f"🕒 <b>تاريخ النشر:</b> {created_at}\n"
+        f"📄 <b>النتيجة:</b> {index + 1} من {len(scripts)}\n\n"
+        f"📜 <b>السكربت:</b>\n"
+        f'<pre><code class="language-lua">{escaped_code}</code></pre>'
+    )
 
-    if not data:
-        bot.edit_message_text(
-            f"⚠️ تعذر جلب البيانات.\nالسبب: <code>{html.escape(last_error)}</code>",
-            chat_id=message.chat.id,
-            message_id=wait_msg.message_id,
-            parse_mode="HTML"
+    image_url = build_image_url(item)
+
+    markup = InlineKeyboardMarkup(row_width=2)
+    nav_row = []
+    if index > 0:
+        nav_row.append(
+            InlineKeyboardButton("➡️ رجوع", callback_data=f"card_nav_{index - 1}")
         )
-        return
+    if index < len(scripts) - 1:
+        nav_row.append(
+            InlineKeyboardButton("⬅️ التالي", callback_data=f"card_nav_{index + 1}")
+        )
+    if nav_row:
+        markup.add(*nav_row)
 
-    scripts = data.get("result", {}).get("scripts", [])
+    markup.add(
+        InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"card_copy_{payload_key}")
+    )
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
 
-    if not scripts:
-        bot.edit_message_text("❌ لم أجد أي سكربتات مطابقة لبحثك.", chat_id=message.chat.id, message_id=wait_msg.message_id)
-        return
+    if message_id:
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
 
-    markup = InlineKeyboardMarkup()
-    
-    for item in scripts:
-        script_id = str(item.get("_id"))
-        title = item.get("title", "بدون عنوان")
-        game_name = item.get("game", {}).get("name", "عام")
-        is_key = "🔑" if item.get("key") else "🆓"
+    if image_url:
+        try:
+            bot.send_photo(
+                chat_id,
+                image_url,
+                caption=card_text[:1024],
+                reply_markup=markup,
+                parse_mode="HTML",
+            )
+            return
+        except Exception:
+            pass
 
-        scripts_cache[script_id] = item
-
-        btn_text = f"{is_key} {title} ({game_name})"
-        markup.add(InlineKeyboardButton(text=btn_text[:60], callback_data=f"sb_{script_id}"))
-
-    bot.edit_message_text(
-        f"✅ إليك أفضل النتائج لـ <b>{html.escape(query)}</b>\n(🆓 بدون مفتاح | 🔑 يحتاج مفتاح):",
-        chat_id=message.chat.id,
-        message_id=wait_msg.message_id,
+    bot.send_message(
+        chat_id,
+        card_text,
         reply_markup=markup,
-        parse_mode="HTML"
+        parse_mode="HTML",
+        disable_web_page_preview=True,
     )
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith('sb_'))
-def send_selected_script(call):
-    script_id = call.data.split('_')[1]
-    item = scripts_cache.get(script_id)
 
-    if not item:
-        bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية البحث، ابحث مجدداً.", show_alert=True)
-        return
-
-    title = html.escape(item.get("title", "بدون عنوان"))
-    game = html.escape(item.get("game", {}).get("name", "عام"))
-    raw_code = item.get("script", "لا يوجد كود متاح")
-    views = item.get("views", 0)
-
-    text = (
-        f"🎮 <b>اللعبة:</b> {game}\n"
-        f"📜 <b>السكربت:</b> {title}\n"
-        f"👁 <b>المشاهدات:</b> {views}\n\n"
-        f"<pre><code class=\"language-lua\">{html.escape(raw_code)}</code></pre>"
+@bot.message_handler(commands=["start"])
+def send_welcome(message):
+    bot.reply_to(
+        message,
+        "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
 
-    if len(text) > 4000:
-        with open("script.txt", "w", encoding="utf-8") as f:
-            f.write(raw_code)
-        with open("script.txt", "rb") as f:
-            bot.send_document(call.message.chat.id, f, caption=f"📜 {item.get('title', 'script')}")
-    else:
-        bot.send_message(call.message.chat.id, text, parse_mode="HTML")
-
-    bot.answer_callback_query(call.id)
-
-bot.infinity_polling()
-
+𓆩 𝓨𝓐𝓩𝓐𝓝 𓆪 𝕻𝖃:
 @bot.message_handler(func=lambda message: True)
 def search_scriptblox(message):
     query = (message.text or "").strip()
@@ -196,7 +214,9 @@ def handle_card_callbacks(call):
     if data.startswith("card_nav_"):
         try:
             target_idx = int(data.replace("card_nav_", "", 1))
-            send_script_card(chat_id, user_id, target_idx, message_id=call.message.message_id)
+            send_script_card(
+                chat_id, user_id, target_idx, message_id=call.message.message_id
+            )
         except ValueError:
             pass
 
@@ -204,7 +224,9 @@ def handle_card_callbacks(call):
         key = data.replace("card_copy_", "", 1)
         payload = script_payload_cache.get(key)
         if not payload:
-            bot.answer_callback_query(call.id, "⚠️ انتهت صلاحية السكربت، ابحث مجدداً.", show_alert=True)
+            bot.answer_callback_query(
+                call.id, "⚠️ انتهت صلاحية السكربت، ابحث مجدداً.", show_alert=True
+            )
             return
 
         raw_code = payload["script"]
