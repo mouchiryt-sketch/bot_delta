@@ -5,7 +5,7 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import cloudscraper
 
 TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
-CHAT_ID = None 8507769505
+CHAT_ID = 8507769505
 
 bot = telebot.TeleBot(TOKEN)
 bot.remove_webhook()
