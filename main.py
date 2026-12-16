@@ -13,10 +13,12 @@ scraper = cloudscraper.create_scraper(
 user_search_results = {}
 waiting_for_search = set()
 
+
 def main_menu():
  markup = InlineKeyboardMarkup()
  markup.add(InlineKeyboardButton("🤖 البحث بالذكاء الاصطناعي", callback_data="ai_search"))
  return markup
+
 
 def send_script_card(chat_id, user_id, index, message_id=None):
  scripts = user_search_results.get(user_id, [])
@@ -91,6 +93,7 @@ def send_script_card(chat_id, user_id, index, message_id=None):
  except Exception:
  bot.send_message(chat_id, caption, reply_markup=markup, parse_mode="HTML")
 
+
 @bot.message_handler(commands=['start'])
 def send_welcome(message):
  waiting_for_search.discard(message.from_user.id)
@@ -99,6 +102,7 @@ def send_welcome(message):
  "اضغط على الزر بالأسفل للبدء:"
  )
  bot.send_message(message.chat.id, welcome_text, reply_markup=main_menu(), parse_mode="HTML")
+
 
 @bot.callback_query_handler(func=lambda call: True)
 def handle_callbacks(call):
@@ -147,6 +151,7 @@ def handle_callbacks(call):
 
  bot.answer_callback_query(call.id)
 
+
 @bot.message_handler(func=lambda message: True)
 def handle_text(message):
  user_id = message.from_user.id
@@ -167,9 +172,11 @@ def handle_text(message):
  waiting_for_search.discard(user_id)
  wait_msg = bot.reply_to(message, f"🤖 جاري البحث الذكي عن <b>{html.escape(query)}</b>...", parse_mode="HTML")
 
+ # المسارات الصحيحة والكاملة للـ API
  endpoints = [
+ ("https://scriptblox.com/api/v1/scripts/search", {"q": query, "max": 10}),
  ("https://scriptblox.com", {"q": query, "max": 10}),
- ("https://vercel.app", {"q": query})
+ ("https://vercel.app", {"q": query}),
  ]
 
  headers = {"Accept": "application/json"}
@@ -219,5 +226,6 @@ def handle_text(message):
  except Exception:
  pass
  send_script_card(message.chat.id, user_id, 0)
+
 
 bot.infinity_polling()
