@@ -261,6 +261,6 @@ def handle_card_callbacks(call):
         pass
 
 
-if name == "main":
+if __name__ == "__main__":
     notify_startup()
     bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=20)
