@@ -1,4 +1,4 @@
-𓆩 𝓨𝓐𝓩𝓐𝓝 𓆪 𝕻𝖃:
+
 import html
 import os
 import telebot
@@ -137,7 +137,7 @@ def send_welcome(message):
         "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
 
-𓆩 𝓨𝓐𝓩𝓐𝓝 𓆪 𝕻𝖃:
+
 @bot.message_handler(func=lambda message: True)
 def search_scriptblox(message):
     query = (message.text or "").strip()
