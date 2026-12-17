@@ -270,7 +270,7 @@ if action == "nav":
             message_to_edit=call.message,
         )
 
- elif action == "page":
+elif action == "page":
         new_page = int(parts[2])
         bot.answer_callback_query(call.id, f"جاري تحميل الصفحة {new_page}...")
         try:
