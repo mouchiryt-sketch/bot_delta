@@ -1,266 +1,101 @@
-
-import html
-import os
-import telebot
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
-import cloudscraper
-
-TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
-CHAT_ID = 8507769505
-
-bot = telebot.TeleBot(TOKEN)
-bot.remove_webhook()
-
-scraper = cloudscraper.create_scraper(
-    browser={"browser": "chrome", "platform": "windows", "desktop": True}
+# pip install python-telegram-bot==21.6
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import (
+    ApplicationBuilder,
+    CommandHandler,
+    CallbackQueryHandler,
+    ContextTypes,
 )
 
-user_results = {}
-script_payload_cache = {}
+TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
+SUPPORT = "@DX_QI"  # يوزر الدعم
+
+# ====== محتوى كل زر (فاضي - عبّيه براحتك) ======
+PAGES = {
+    "scripts": "",
+    "roblox": "",
+    "ai_search": "",
+    "auto_post": "",
+    "ratings": "",
+    "useful": "",
+    "help": "",
+    "report": "",
+}
 
 
-def notify_startup():
-    if not CHAT_ID:
-        return
-    try:
-        bot.send_message(
-            CHAT_ID,
-            "✅ <b>تم تشغيل البوت بنجاح على السيرفر!</b>",
-            parse_mode="HTML",
-        )
-    except Exception:
-        pass
-
-
-def build_image_url(item):
-    game_obj = item.get("game") if isinstance(item.get("game"), dict) else {}
-    raw_img = str(game_obj.get("imageUrl") or item.get("image") or "").strip()
-    if raw_img.startswith("/"):
-        return f"https://scriptblox.com{raw_img}"
-    if raw_img.startswith("http://") or raw_img.startswith("https://"):
-        return raw_img
-    return ""
-
-
-def send_script_card(chat_id, user_id, index, message_id=None):
-    scripts = user_results.get(user_id, [])
-    if not scripts or index < 0 or index >= len(scripts):
-        return
-
-    item = scripts[index] if isinstance(scripts[index], dict) else {}
-    title = html.escape(str(item.get("title") or "بدون عنوان"))
-    game_obj = item.get("game") if isinstance(item.get("game"), dict) else {}
-    game_name = html.escape(str(game_obj.get("name") or "عام"))
-    has_key = "نعم 🔑" if item.get("key") else "لا 🔓"
-    verified = "نعم ✅" if item.get("verified") else "لا ❌"
-    views = item.get("views", 0)
-    created_at = html.escape(str(item.get("createdAt") or "")[:10])
-    raw_code = str(item.get("script") or "لا يوجد كود متاح")
-
-    payload_key = f"{user_id}_{index}"
-    script_payload_cache[payload_key] = {
-        "title": str(item.get("title") or "script"),
-        "script": raw_code,
-    }
-
-    short_code = (
-        raw_code
-        if len(raw_code) <= 1800
-        else raw_code[:1800] + "\n-- ... (باقي السكربت في زر نسخ السكربت)"
-    )
-    escaped_code = html.escape(short_code)
-
-    card_text = (
-        f"🔹 <b>العنوان:</b> {title}\n"
-        f"🎮 <b>الماب:</b> {game_name}\n"
-        f"🔐 <b>نظام مفاتيح:</b> {has_key}\n"
-        f"✅ <b>تم التحقق:</b> {verified}\n"
-        f"👁 <b>مشاهدات:</b> {views}\n"
-        f"🕒 <b>تاريخ النشر:</b> {created_at}\n"
-        f"📄 <b>النتيجة:</b> {index + 1} من {len(scripts)}\n\n"
-        f"📜 <b>السكربت:</b>\n"
-        f'<pre><code class="language-lua">{escaped_code}</code></pre>'
-    )
-
-    image_url = build_image_url(item)
-
-    markup = InlineKeyboardMarkup(row_width=2)
-    nav_row = []
-    if index > 0:
-        nav_row.append(
-            InlineKeyboardButton("➡️ رجوع", callback_data=f"card_nav_{index - 1}")
-        )
-    if index < len(scripts) - 1:
-        nav_row.append(
-            InlineKeyboardButton("⬅️ التالي", callback_data=f"card_nav_{index + 1}")
-        )
-    if nav_row:
-        markup.add(*nav_row)
-
-    markup.add(
-        InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"card_copy_{payload_key}")
-    )
-    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
-
-    if message_id:
-        try:
-            bot.delete_message(chat_id, message_id)
-        except Exception:
-            pass
-
-    if image_url:
-        try:
-            bot.send_photo(
-                chat_id,
-                image_url,
-                caption=card_text[:1024],
-                reply_markup=markup,
-                parse_mode="HTML",
-            )
-            return
-        except Exception:
-            pass
-
-    bot.send_message(
-        chat_id,
-        card_text,
-        reply_markup=markup,
-        parse_mode="HTML",
-        disable_web_page_preview=True,
-    )
-
-
-@bot.message_handler(commands=["start"])
-def send_welcome(message):
-    bot.reply_to(
-        message,
-        "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.",
-    )
-
-
-@bot.message_handler(func=lambda message: True)
-def search_scriptblox(message):
-    query = (message.text or "").strip()
-    if not query or query.startswith("/"):
-        return
-
-    wait_msg = bot.reply_to(message, "🔍 جاري البحث في ScriptBlox...")
-
-    endpoints = [
-        ("https://scriptblox.com/api/script/search", {"q": query, "max": 10}),
-        ("https://scriptblox-api-proxy.vercel.app/api/search", {"q": query}),
+def main_menu() -> InlineKeyboardMarkup:
+    keyboard = [
+        [
+            InlineKeyboardButton("📜 السكربتات", callback_data="scripts"),
+            InlineKeyboardButton("🎮 هاكات روبلوكس", callback_data="roblox"),
+        ],
+        [InlineKeyboardButton("🔎 البحث بالذكاء الاصطناعي", callback_data="ai_search")],
+        [InlineKeyboardButton("📢 النشر التلقائي", callback_data="auto_post")],
+        [
+            InlineKeyboardButton("⭐ التقييمات", callback_data="ratings"),
+            InlineKeyboardButton("🛠 سكربتات مفيدة", callback_data="useful"),
+        ],
+        [InlineKeyboardButton("ℹ️ شرح البوت", callback_data="help")],
+        [InlineKeyboardButton("📩 إرسال بلاغ", callback_data="report")],
     ]
+    return InlineKeyboardMarkup(keyboard)
 
-    headers = {"Accept": "application/json"}
-    data = None
-    last_error = ""
 
-    for url, params in endpoints:
-        try:
-            response = scraper.get(url, params=params, headers=headers, timeout=15)
-            response.raise_for_status()
-
-            if response.text.strip().startswith("{"):
-                data = response.json()
-                break
-            else:
-                last_error = f"رد غير صالح من {url}"
-        except Exception as e:
-            last_error = str(e)
-            continue
-
-    if not isinstance(data, dict):
-        bot.edit_message_text(
-            f"⚠️ تعذر جلب البيانات.\nالسبب: <code>{html.escape(last_error[:300])}</code>",
-            chat_id=message.chat.id,
-            message_id=wait_msg.message_id,
-            parse_mode="HTML",
-        )
-        return
-
-    result_obj = data.get("result") if isinstance(data.get("result"), dict) else {}
-    scripts = (
-        result_obj.get("scripts") if isinstance(result_obj.get("scripts"), list) else []
-    )
-    valid_scripts = [s for s in scripts if isinstance(s, dict)]
-
-    if not valid_scripts:
-        bot.edit_message_text(
-            "❌ لم أجد أي سكربتات مطابقة لبحثك.",
-            chat_id=message.chat.id,
-            message_id=wait_msg.message_id,
-        )
-        return
-
-    user_results[message.from_user.id if message.from_user else message.chat.id] = valid_scripts
-    try:
-        bot.delete_message(message.chat.id, wait_msg.message_id)
-    except Exception:
-        pass
-
-    send_script_card(
-        message.chat.id,
-        message.from_user.id if message.from_user else message.chat.id,
-        0,
+def back_menu() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("القائمة الرئيسية 🔙", callback_data="home")]]
     )
 
 
-@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("card_"))
-def handle_card_callbacks(call):
-    data = call.data or ""
-    user_id = call.from_user.id if call.from_user else call.message.chat.id
-    chat_id = call.message.chat.id
+def welcome_text(user) -> str:
+    username = f"@{user.username}" if user.username else "—"
+    return (
+        f"🎮 مرحباً بك {user.first_name}\n"
+        f"👤 {username}\n\n"
+        "من خلال هذا البوت يمكنك الوصول إلى:\n\n"
+        "➤ سكربتات وأدوات للمابات\n"
+        "➤ البحث عن السكربتات بسهولة\n"
+        "➤ أدوات وأوامر مفيدة\n"
+        "➤ أقسام متنوعة وسهلة الاستخدام\n\n"
+        "شكراً لك على استخدام البوت.\n\n"
+        "──────────────\n"
+        "📌 سبحان الله والحمد لله\n"
+        f"📞 الدعم: {SUPPORT}"
+    )
 
-    if data.startswith("card_nav_"):
-        try:
-            target_idx = int(data.replace("card_nav_", "", 1))
-            send_script_card(
-                chat_id, user_id, target_idx, message_id=call.message.message_id
-            )
-        except ValueError:
-            pass
 
-    elif data.startswith("card_copy_"):
-        key = data.replace("card_copy_", "", 1)
-        payload = script_payload_cache.get(key)
-        if not payload:
-            bot.answer_callback_query(
-                call.id, "⚠️ انتهت صلاحية السكربت، ابحث مجدداً.", show_alert=True
-            )
-            return
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        welcome_text(update.effective_user),
+        reply_markup=main_menu(),
+    )
 
-        raw_code = payload["script"]
-        title = payload["title"]
-        formatted_code = f'<pre><code class="language-lua">{html.escape(raw_code)}</code></pre>'
 
-        if len(formatted_code) > 4000:
-            file_path = f"copy_{user_id}.txt"
-            try:
-                with open(file_path, "w", encoding="utf-8") as f:
-                    f.write(raw_code)
-                with open(file_path, "rb") as f:
-                    bot.send_document(chat_id, f, caption=f"📜 {title[:120]}")
-            finally:
-                if os.path.exists(file_path):
-                    try:
-                        os.remove(file_path)
-                    except Exception:
-                        pass
-        else:
-            bot.send_message(chat_id, formatted_code, parse_mode="HTML")
+async def buttons(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    data = query.data
 
-    elif data == "card_close":
-        try:
-            bot.delete_message(chat_id, call.message.message_id)
-        except Exception:
-            pass
+    if data == "home":
+        await query.edit_message_text(
+            welcome_text(query.from_user),
+            reply_markup=main_menu(),
+        )
+        return
 
-    try:
-        bot.answer_callback_query(call.id)
-    except Exception:
-        pass
+    if data in PAGES:
+        # لو المحتوى فاضي نعرض نص بسيط عشان تيليجرام ما يرفض رسالة فاضية
+        text = PAGES[data] or "—"
+        await query.edit_message_text(text, reply_markup=back_menu())
+
+
+def main():
+    app = ApplicationBuilder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(buttons))
+    print("Bot is running...")
+    app.run_polling()
 
 
 if __name__ == "__main__":
-    notify_startup()
-    bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=20)
+    main()
