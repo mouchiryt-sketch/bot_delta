@@ -258,7 +258,7 @@ def handle_card_callbacks(call):
         bot.answer_callback_query(call.id, "انتهت الجلسة، أرسل /start.", show_alert=True)
         return
 
-if action == "nav":
+    if action == "nav":
         new_index = int(parts[2])
         current_page = int(parts[3])
         bot.answer_callback_query(call.id)
@@ -270,7 +270,7 @@ if action == "nav":
             message_to_edit=call.message,
         )
 
-elif action == "page":
+    elif action == "page":
         new_page = int(parts[2])
         bot.answer_callback_query(call.id, f"جاري تحميل الصفحة {new_page}...")
         try:
