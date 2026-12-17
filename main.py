@@ -89,8 +89,6 @@ def build_card_caption(script, index, total):
     verified = "موثق ✔" if script.get("verified") else "غير موثق"
     created_at = safe_escape(script.get("createdAt") or script.get("date") or "غير متوفر")
     views = safe_escape(script.get("views") if script.get("views") is not None else "0")
-    slug = script.get("slug") or script.get("_id") or ""
-    script_url = f"https://scriptblox.com/script/{slug}" if slug else "https://scriptblox.com"
 
     caption = (
         f"📌 <b>السكربت:</b> {title}\n"
@@ -99,14 +97,13 @@ def build_card_caption(script, index, total):
         f"🛡️ <b>الحالة:</b> {verified}\n"
         f"👁️ <b>المشاهدات:</b> {views}\n"
         f"🗓️ <b>تاريخ النشر:</b> {created_at}\n"
-        f"🔗 <b>الرابط:</b> {safe_escape(script_url)}\n"
         f"━━━━━━━━━━━━━━\n"
         f"النتيجة <b>{index + 1}</b> من <b>{total}</b>"
     )
     return caption
 
 
-def build_card_markup(user_id, index, total, page, total_pages):
+def build_card_markup(user_id, index, total, page):
     markup = types.InlineKeyboardMarkup(row_width=2)
 
     nav_buttons = []
@@ -121,20 +118,6 @@ def build_card_markup(user_id, index, total, page, total_pages):
     if nav_buttons:
         markup.row(*nav_buttons)
 
-    page_buttons = []
-    if page > 1:
-        page_buttons.append(
-
-
-types.InlineKeyboardButton(f"⏪ صفحة {page - 1}", callback_data=f"page:{user_id}:{page - 1}")
-        )
-    if page < total_pages:
-        page_buttons.append(
-            types.InlineKeyboardButton(f"صفحة {page + 1} ⏩", callback_data=f"page:{user_id}:{page + 1}")
-        )
-    if page_buttons:
-        markup.row(*page_buttons)
-
     markup.add(
         types.InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"copy:{user_id}:{index}:{page}")
     )
@@ -148,16 +131,15 @@ def send_script_card(chat_id, user_id, index=0, page=1, message_to_edit=None):
         return
 
     scripts = cache["scripts"]
-    total_pages = cache["total_pages"]
 
     if not scripts:
         bot.send_message(chat_id, "لم يتم العثور على نتائج مطابقة.")
         return
 
-    index = max(0, min(index, len(scripts) - 1))
+index = max(0, min(index, len(scripts) - 1))
     script = scripts[index]
     caption = build_card_caption(script, index, len(scripts))
-    markup = build_card_markup(user_id, index, len(scripts), page, total_pages)
+    markup = build_card_markup(user_id, index, len(scripts), page)
     image_url = extract_image_url(script)
 
     if message_to_edit:
@@ -243,7 +225,7 @@ def handle_ai_search_start(call):
     )
 
 
-@bot.callback_query_handler(func=lambda call: call.data.startswith(("nav:", "page:", "copy:")))
+@bot.callback_query_handler(func=lambda call: call.data.startswith(("nav:", "copy:")))
 def handle_card_callbacks(call):
     parts = call.data.split(":")
     action = parts[0]
@@ -258,8 +240,7 @@ def handle_card_callbacks(call):
         bot.answer_callback_query(call.id, "انتهت الجلسة، أرسل /start.", show_alert=True)
         return
 
-
-if action == "nav":
+    if action == "nav":
         new_index = int(parts[2])
         current_page = int(parts[3])
         bot.answer_callback_query(call.id)
@@ -270,15 +251,6 @@ if action == "nav":
             page=current_page,
             message_to_edit=call.message,
         )
-
-    elif action == "page":
-        new_page = int(parts[2])
-        bot.answer_callback_query(call.id, f"جاري تحميل الصفحة {new_page}...")
-        try:
-            bot.delete_message(call.message.chat.id, call.message.message_id)
-        except Exception:
-            pass
-        run_script_search(call.message, cache["query"], page=new_page, smart_mode=False)
 
     elif action == "copy":
         idx = int(parts[2])
@@ -294,7 +266,7 @@ if action == "nav":
             else:
                 bot.send_message(
                     call.message.chat.id,
-                    "كود السكربت غير متوفر مباشرة في هذه النتيجة، يمكنك فتح رابط السكربت من البطاقة.",
+                    "كود السكربت غير متوفر مباشرة في هذه النتيجة.",
                 )
 
 
