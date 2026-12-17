@@ -16,7 +16,7 @@ scraper = cloudscraper.create_scraper(
 )
 
 user_results = {}
-script_payload_cache = {}
+script_payload_cache = {} 
 
 
 def notify_startup():
