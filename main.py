@@ -122,8 +122,6 @@ def build_card_markup(user_id, index, total, page):
         types.InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"copy:{user_id}:{index}:{page}")
     )
     return markup
-
-
 def send_script_card(chat_id, user_id, index=0, page=1, message_to_edit=None):
     cache = user_search_cache.get(user_id)
     if not cache:
@@ -136,11 +134,11 @@ def send_script_card(chat_id, user_id, index=0, page=1, message_to_edit=None):
         bot.send_message(chat_id, "لم يتم العثور على نتائج مطابقة.")
         return
 
-index = max(0, min(index, len(scripts) - 1))
-script = scripts[index]
-caption = build_card_caption(script, index, len(scripts))
-markup = build_card_markup(user_id, index, len(scripts), page)
-image_url = extract_image_url(script)
+    index = max(0, min(index, len(scripts) - 1))
+    script = scripts[index]
+    caption = build_card_caption(script, index, len(scripts))
+    markup = build_card_markup(user_id, index, len(scripts), page)
+    image_url = extract_image_url(script)
 
     if message_to_edit:
         try:
@@ -156,7 +154,6 @@ image_url = extract_image_url(script)
             pass
 
     bot.send_message(chat_id, caption, reply_markup=markup)
-
 
 def smart_query_cleanup(text):
     cleaned = re.sub(r"[^\w\s\u0600-\u06FF-]", " ", text or "", flags=re.UNICODE)
