@@ -8,7 +8,7 @@ import telebot
 from telebot import types
 
 # إعدادات البوت والإشعارات
-BOT_TOKEN = os.getenv("9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM")
+BOT_TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
 CHAT_ID = 8507769505
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
@@ -258,7 +258,8 @@ def handle_card_callbacks(call):
         bot.answer_callback_query(call.id, "انتهت الجلسة، أرسل /start.", show_alert=True)
         return
 
-    if action == "nav":
+
+if action == "nav":
         new_index = int(parts[2])
         current_page = int(parts[3])
         bot.answer_callback_query(call.id)
