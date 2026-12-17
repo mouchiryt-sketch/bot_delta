@@ -9,14 +9,13 @@ import telebot
 from telebot import types
 
 # ====== الإعدادات ======
-# ضع التوكن في متغير بيئة بدل كتابته في الكود:
-#   export BOT_TOKEN="التوكن_الجديد"
-#   export CHAT_ID="رقم_الشات"   (اختياري - لإشعار التشغيل)
-BOT_TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
-CHAT_ID = 8507769505
+# ضع التوكن الجديد بين علامتي الاقتباس بالأسفل (بدون مسافات)
+BOT_TOKEN = "ضع_التوكن_هنا"
+# رقم الشات لإشعار التشغيل (اختياري، اتركه فارغاً "" لتعطيله)
+CHAT_ID = "8507769505"
 
-if not BOT_TOKEN:
-    print("خطأ: لم يتم ضبط BOT_TOKEN. نفّذ: export BOT_TOKEN=\"توكنك\"")
+if BOT_TOKEN == "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM" or not BOT_TOKEN.strip():
+    print("خطأ: عدّل سطر BOT_TOKEN في أعلى الملف وضع توكن البوت.")
     sys.exit(1)
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
