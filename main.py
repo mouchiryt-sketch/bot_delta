@@ -8,7 +8,7 @@ import telebot
 from telebot import types
 
 # إعدادات البوت والإشعارات
-BOT_TOKEN = os.getenv("BOT_TOKEN", "ضع_توكن_البوت_هنا")
+BOT_TOKEN = os.getenv("9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM")
 CHAT_ID = 8507769505
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
