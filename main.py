@@ -134,11 +134,11 @@ def send_script_card(chat_id, user_id, index=0, page=1, message_to_edit=None):
         bot.send_message(chat_id, "لم يتم العثور على نتائج مطابقة.")
         return
 
-    index = max(0, min(index, len(scripts) - 1))
-    script = scripts[index]
-    caption = build_card_caption(script, index, len(scripts))
-    markup = build_card_markup(user_id, index, len(scripts), page)
-    image_url = extract_image_url(script)
+        index = max(0, min(index, len(scripts) - 1))
+        script = scripts[index]
+        caption = build_card_caption(script, index, len(scripts))
+        markup = build_card_markup(user_id, index, len(scripts), page)
+        image_url = extract_image_url(script)
 
     if message_to_edit:
         try:
