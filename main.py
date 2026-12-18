@@ -134,7 +134,7 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 def send_welcome(message):
     bot.reply_to(
         message,
-        "👋 أهلاً بك! أرسل اسم الماب أو السكربت (مثل Blox Fruits) وسأجلبه لك فوراً.",
+        "👋🏻 أهلاً بك! أرسل اسم الماب بالإنجليزية أو السكربت     (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
 
 
