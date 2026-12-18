@@ -233,7 +233,7 @@ def handle_menu_search(call):
     search_mode.add(uid)
     bot.send_message(
         call.message.chat.id,
-        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية     (مثل Blox Fruits) وسأجلبه لك فوراً.",
+        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية         (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
     try:
         bot.answer_callback_query(call.id)
