@@ -4,11 +4,26 @@ import re
 import telebot
 from telebot.types import (
     BotCommand,
-    InlineKeyboardMarkup,
+    InlineKeyboardMarkup as _BaseInlineKeyboardMarkup,
     InlineKeyboardButton,
     MenuButtonCommands,
 )
 import cloudscraper
+
+
+class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
+    """لوحة أزرار تلوّن كل صف تلقائياً: صف أخضر ثم صف أحمر ثم أخضر ... وهكذا.
+    التلوين يتم عند إرسال اللوحة، فيشمل كل القوائم بدون تعديل كل زر."""
+
+    ROW_STYLES = ("success", "danger")  # success = أخضر ، danger = أحمر
+
+    def to_dict(self):
+        data = super().to_dict()
+        for i, row in enumerate(data.get("inline_keyboard", [])):
+            style = self.ROW_STYLES[i % len(self.ROW_STYLES)]
+            for button in row:
+                button["style"] = style
+        return data
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
 TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
