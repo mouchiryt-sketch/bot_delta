@@ -19,6 +19,7 @@ HELP_BTN_TEXT = "ℹ️ شرح بوت"
 REPORT_BTN_TEXT = "📩 إرسال بلاغ"
 HACKS_BTN_TEXT = "🎮 هاكات روبلوكس"
 SCRIPTS_BTN_TEXT = "🛠 سكربتات مفيدة"
+NSCRIPTS_BTN_TEXT = "📂 سكربتات"
 BYPASS_BTN_TEXT = "🔓 تجاوز مفتاح دلتا"
 
 # إعدادات خدمة التجاوز
@@ -54,6 +55,89 @@ USEFUL_SCRIPTS = [
      'loadstring(game:HttpGet("https://raw.githubusercontent.com/MrLamon/MLamon-Hub/refs/heads/main/Gravity-MLamon-Hub.txt"))()'),
 ]
 USEFUL_SCRIPTS_MAP = {key: (label, code) for key, label, code in USEFUL_SCRIPTS}
+
+# ─────────────────────────────────────────────
+# قائمة "📂 سكربتات" (الجديدة)
+# كل عنصر إما سكربت (code) أو قائمة داخلية (children)
+# حقول اختيارية: note (سطر تحت الاسم) ، features (ميزات تظهر كاقتباس)
+# ─────────────────────────────────────────────
+NEW_SCRIPTS_MENU = [
+    {
+        "key": "dhaban",
+        "label": "صيد الضبان🦎",
+        "code": 'loadstring(game:HttpGet("https://flowauth.net/v1/loaders/6e81bb069d9f81d19b73522a5d72c007.lua"))()',
+    },
+    {
+        "key": "bloxfruit",
+        "label": "بلوكس فروت | BloxFruit 🔥",
+        "children": [
+            {
+                "key": "bf_gravity",
+                "label": "سكربت : جرافيتي 🔥",
+                "code": 'loadstring(game:HttpGet("https://raw.githubusercontent.com/Dev-GravityHub/BloxFruit/refs/heads/main/Main.lua"))()',
+            },
+            {
+                "key": "bf_quantum",
+                "label": "سكربت : كوانتنامو 🔥",
+                "code": 'loadstring(game:HttpGet("https://raw.githubusercontent.com/flazhy/QuantumOnyx/refs/heads/main/QuantumOnyx.lua"))()',
+            },
+            {
+                "key": "bf_hoho",
+                "label": "سكربت : هوهو 🔥",
+                "code": 'loadstring(game:HttpGet("https://raw.githubusercontent.com/acsu123/HOHO_H/main/Loading_UI"))()',
+            },
+        ],
+    },
+    {
+        "key": "dandy",
+        "label": "سكربت: داندي وورلد 🔥",
+        "note": "🔑 بدون مفتاح ❌",
+        "code": 'loadstring(game:HttpGet("https://raw.githubusercontent.com/Team-Noxious/Roblox/refs/heads/main/Loader.lua"))({load = "BSGUI", fix = false})',
+    },
+    {
+        "key": "mvs",
+        "label": "سكربت: Murderers VS Sheriffs قوي 💪",
+        "note": "🔑 دون مفتاح ❌",
+        "code": 'loadstring(game:HttpGet("https://scriptblox.com/raw/MVSD-or-Murderers-VS-Sheriffs-Duels-Mono-hub-231267"))()',
+    },
+    {
+        "key": "brookhaven",
+        "label": "سكربت: Brookhaven",
+        "note": "🔑 دون مفتاح ❌",
+        "code": 'loadstring(game:HttpGet("https://pastefy.app/4ijbVM3c/raw", true))()',
+    },
+    {
+        "key": "kinglegacy",
+        "label": "سكربت: King Legacy",
+        "note": "🔑 دون مفتاح ❌",
+        "features": [
+            "· فارم المستوى تلقائيًا",
+            "· فارم المواد تلقائيًا",
+            "· فارم الحلويات تلقائيًا",
+            "· فارم الزعماء تلقائيًا",
+            "· أحداث تلقائية",
+            "· استخدام المهارات تلقائيًا",
+            "· إحصائيات تلقائية",
+            "· قتل اللاعبين تلقائيًا",
+            "· شراء الفواكه تلقائيًا",
+            "· شراء المفاتيح تلقائيًا",
+            "· انتقالات آنية",
+            "· إي إس بي [اللاعبين، فاكهة الشيطان، سفينة الأشباح والجزيرة]",
+        ],
+        "code": 'loadstring(game:HttpGet("http://luminon.top/loader.lua"))()',
+    },
+]
+
+# خرائط للبحث السريع: مفتاح السكربت ← العنصر ، ومفتاح القائمة ← (العنصر)
+NEW_SCRIPTS_BY_KEY = {}
+NEW_FOLDERS_BY_KEY = {}
+for _item in NEW_SCRIPTS_MENU:
+    if "children" in _item:
+        NEW_FOLDERS_BY_KEY[_item["key"]] = _item
+        for _child in _item["children"]:
+            NEW_SCRIPTS_BY_KEY[_child["key"]] = _child
+    else:
+        NEW_SCRIPTS_BY_KEY[_item["key"]] = _item
 
 HACKS_LINKS = [
     ("Delta Executor", "https://delta-executor.com/download/"),
@@ -103,6 +187,7 @@ def main_menu_markup():
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
     markup.add(InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"))
+    markup.add(InlineKeyboardButton(NSCRIPTS_BTN_TEXT, callback_data="menu_nscripts"))
     markup.add(InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"))
     markup.add(InlineKeyboardButton(BYPASS_BTN_TEXT, callback_data="menu_bypass"))
     markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
@@ -559,6 +644,122 @@ def handle_useful_script(call):
         pass
 
 
+# ─────────────────────────────────────────────
+# قائمة "📂 سكربتات" (قائمة + قوائم داخلية)
+# ─────────────────────────────────────────────
+def new_scripts_markup(items, back_data=None):
+    markup = InlineKeyboardMarkup(row_width=1)
+    for it in items:
+        prefix = "nsf_" if "children" in it else "nss_"
+        markup.add(InlineKeyboardButton(it["label"], callback_data=f"{prefix}{it['key']}"))
+    if back_data:
+        markup.add(InlineKeyboardButton("🔙 رجوع", callback_data=back_data))
+    markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    return markup
+
+
+def build_new_script_text(item):
+    parts = [f"<b>{html.escape(item['label'])}</b>"]
+    if item.get("note"):
+        parts.append(html.escape(item["note"]))
+    features = item.get("features")
+    if features:
+        parts.append(
+            "الميزات 👇\n"
+            f"<blockquote>{html.escape(chr(10).join(features))}</blockquote>"
+        )
+        parts.append("اضغط على سكربت للحصول عليه 👇")
+    # علامة واحدة (inline code) = اضغط على السكربت لنسخه
+    parts.append(f"<code>{html.escape(item['code'])}</code>")
+    return "\n\n".join(parts)
+
+
+def show_menu(call, text, markup):
+    """يعدّل نفس الرسالة (قائمة داخل قائمة)، وإن تعذّر يرسل رسالة جديدة."""
+    try:
+        bot.edit_message_text(
+            text,
+            chat_id=call.message.chat.id,
+            message_id=call.message.message_id,
+            parse_mode="HTML",
+            reply_markup=markup,
+        )
+    except Exception:
+        bot.send_message(
+            call.message.chat.id, text, parse_mode="HTML", reply_markup=markup
+        )
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_nscripts")
+def handle_menu_nscripts(call):
+    bot.send_message(
+        call.message.chat.id,
+        "📂 <b>سكربتات</b>\n\nاختر السكربت:",
+        parse_mode="HTML",
+        reply_markup=new_scripts_markup(NEW_SCRIPTS_MENU),
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "nsback")
+def handle_nscripts_back(call):
+    # الرجوع من قائمة داخلية إلى قائمة "سكربتات" الرئيسية (تعديل نفس الرسالة)
+    show_menu(
+        call,
+        "📂 <b>سكربتات</b>\n\nاختر السكربت:",
+        new_scripts_markup(NEW_SCRIPTS_MENU),
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("nsf_"))
+def handle_nscripts_folder(call):
+    key = (call.data or "").replace("nsf_", "", 1)
+    folder = NEW_FOLDERS_BY_KEY.get(key)
+    if not folder:
+        bot.answer_callback_query(call.id, "⚠️ القائمة غير متوفرة.", show_alert=True)
+        return
+    show_menu(
+        call,
+        f"<b>{html.escape(folder['label'])}</b>\n\nاختر السكربت:",
+        new_scripts_markup(folder["children"], back_data="nsback"),
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("nss_"))
+def handle_nscripts_script(call):
+    key = (call.data or "").replace("nss_", "", 1)
+    item = NEW_SCRIPTS_BY_KEY.get(key)
+    if not item:
+        bot.answer_callback_query(call.id, "⚠️ السكربت غير متوفر.", show_alert=True)
+        return
+
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    bot.send_message(
+        call.message.chat.id,
+        build_new_script_text(item),
+        parse_mode="HTML",
+        reply_markup=markup,
+        disable_web_page_preview=True,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
 @bot.callback_query_handler(func=lambda call: call.data == "menu_main")
 def handle_menu_main(call):
     try:
@@ -664,4 +865,4 @@ def setup_commands():
 if __name__ == "__main__":
     setup_commands()
     notify_startup()
-    bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=20)   
+    bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=20)
