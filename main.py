@@ -130,8 +130,6 @@ def send_script_card(chat_id, user_id, index, message_id=None):
     markup.add(
         InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"card_copy_{payload_key}")
     )
-    markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
-    markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
 
     if message_id:
