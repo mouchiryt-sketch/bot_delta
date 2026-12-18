@@ -146,7 +146,7 @@ def send_welcome(message):
     search_mode.discard(uid)
     bot.send_message(
         message.chat.id,
-        "👋🏻 أهلاً بك! اضغط على الزر بالأسفل لبدء البحث عن السكربتات.",
+        "👋🏻 أهلاً بك! اضغط على الزر لبدء البحث عن السكربتات.",
         reply_markup=main_menu_markup(),
     )
 
@@ -233,7 +233,7 @@ def handle_menu_search(call):
     search_mode.add(uid)
     bot.send_message(
         call.message.chat.id,
-        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية (مثل Blox Fruits) وسأجلبه لك فوراً.",
+        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية     (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
     try:
         bot.answer_callback_query(call.id)
