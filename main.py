@@ -293,10 +293,12 @@ def bypass_link(link):
 
 
 def handle_bypass_request(message, uid):
-    link = (message.text or "").strip()
-    if not re.match(r"^https?://\S{4,500}$", link):
+    # نبحث عن أول رابط في الرسالة (الروابط الطويلة مقبولة حتى 4000 حرف)
+    match = re.search(r"https?://\S{4,}", message.text or "")
+    if not match or len(match.group(0)) > 4000:
         bot.reply_to(message, "⚠️ أرسل رابطاً صحيحاً يبدأ بـ https://")
         return
+    link = match.group(0)
 
     bypass_mode.discard(uid)
     wait_msg = bot.reply_to(message, "⏳ جاري تجاوز الرابط، انتظر قليلاً...")
