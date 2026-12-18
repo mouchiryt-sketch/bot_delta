@@ -1,12 +1,14 @@
-
 import html
 import os
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import cloudscraper
 
+# ضع التوكن الجديد في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
 TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
 CHAT_ID = 8507769505
+
+SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
 
 bot = telebot.TeleBot(TOKEN)
 bot.remove_webhook()
@@ -17,6 +19,13 @@ scraper = cloudscraper.create_scraper(
 
 user_results = {}
 script_payload_cache = {}
+search_mode = set()  # المستخدمون الذين ضغطوا زر البحث وينتظرون إدخال الاسم
+
+
+def main_menu_markup():
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    return markup
 
 
 def notify_startup():
@@ -100,6 +109,7 @@ def send_script_card(chat_id, user_id, index, message_id=None):
     markup.add(
         InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"card_copy_{payload_key}")
     )
+    markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
     markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
 
     if message_id:
@@ -132,16 +142,29 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
-    bot.reply_to(
-        message,
-        "👋🏻 أهلاً بك! أرسل اسم الماب بالإنجليزية أو السكربت     (مثل Blox Fruits) وسأجلبه لك فوراً.",
+    uid = message.from_user.id if message.from_user else message.chat.id
+    search_mode.discard(uid)
+    bot.send_message(
+        message.chat.id,
+        "👋🏻 أهلاً بك! اضغط على الزر بالأسفل لبدء البحث عن السكربتات.",
+        reply_markup=main_menu_markup(),
     )
 
 
 @bot.message_handler(func=lambda message: True)
 def search_scriptblox(message):
+    uid = message.from_user.id if message.from_user else message.chat.id
     query = (message.text or "").strip()
     if not query or query.startswith("/"):
+        return
+
+    # إذا لم يضغط المستخدم زر البحث، نعرض له الزر
+    if uid not in search_mode:
+        bot.send_message(
+            message.chat.id,
+            "اضغط على الزر أولاً لبدء البحث 👇",
+            reply_markup=main_menu_markup(),
+        )
         return
 
     wait_msg = bot.reply_to(message, "🔍 جاري البحث في ScriptBlox...")
@@ -175,6 +198,7 @@ def search_scriptblox(message):
             chat_id=message.chat.id,
             message_id=wait_msg.message_id,
             parse_mode="HTML",
+            reply_markup=main_menu_markup(),
         )
         return
 
@@ -189,20 +213,32 @@ def search_scriptblox(message):
             "❌ لم أجد أي سكربتات مطابقة لبحثك.",
             chat_id=message.chat.id,
             message_id=wait_msg.message_id,
+            reply_markup=main_menu_markup(),
         )
         return
 
-    user_results[message.from_user.id if message.from_user else message.chat.id] = valid_scripts
+    user_results[uid] = valid_scripts
+    search_mode.discard(uid)
     try:
         bot.delete_message(message.chat.id, wait_msg.message_id)
     except Exception:
         pass
 
-    send_script_card(
-        message.chat.id,
-        message.from_user.id if message.from_user else message.chat.id,
-        0,
+    send_script_card(message.chat.id, uid, 0)
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_search")
+def handle_menu_search(call):
+    uid = call.from_user.id if call.from_user else call.message.chat.id
+    search_mode.add(uid)
+    bot.send_message(
+        call.message.chat.id,
+        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
 
 
 @bot.callback_query_handler(func=lambda call: (call.data or "").startswith("card_"))
@@ -254,6 +290,9 @@ def handle_card_callbacks(call):
             bot.delete_message(chat_id, call.message.message_id)
         except Exception:
             pass
+        bot.send_message(
+            chat_id, "اضغط على الزر لبحث جديد 👇", reply_markup=main_menu_markup()
+        )
 
     try:
         bot.answer_callback_query(call.id)
