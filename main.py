@@ -1,7 +1,12 @@
 import html
 import os
 import telebot
-from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
+from telebot.types import (
+    BotCommand,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton,
+    MenuButtonCommands,
+)
 import cloudscraper
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
@@ -545,6 +550,16 @@ def handle_card_callbacks(call):
         pass
 
 
+def setup_commands():
+    """يسجّل قائمة الأوامر (زر القائمة) عند تيليجرام."""
+    try:
+        bot.set_my_commands([BotCommand("start", "اعاده تشغيل البوت")])
+        bot.set_chat_menu_button(menu_button=MenuButtonCommands(type="commands"))
+    except Exception as e:
+        print(f"تعذر ضبط قائمة الأوامر: {e}")
+
+
 if __name__ == "__main__":
+    setup_commands()
     notify_startup()
     bot.infinity_polling(skip_pending=True, timeout=20, long_polling_timeout=20)
