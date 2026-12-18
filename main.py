@@ -9,6 +9,26 @@ TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
 CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
+HELP_BTN_TEXT = "ℹ️ شرح بوت"
+
+HELP_TEXT = (
+    "ℹ️ <b>شرح بوت هاكات و سكربتات PX</b>\n\n"
+    "🎮 <b>مرحباً بك في بوت PX!</b>\n"
+    "بوت يساعدك في البحث عن صفحات السكربتات والاطلاع على معلوماتها.\n\n"
+    "🔎 <b>البحث:</b>\n"
+    "اضغط البحث بالذكاء الاصطناعي، ثم اكتب اسم اللعبة أو الماب.\n\n"
+    "📄 <b>النتائج:</b>\n"
+    "ستظهر النتائج على شكل أزرار. اختر أي نتيجة لعرض صورتها ومعلوماتها.\n\n"
+    "🏅 <b>تقييم المجتمع:</b>\n"
+    "يمكنك مشاهدة الإعجابات وعدم الإعجاب ومؤشرات تقييم المستخدمين إذا توفرت.\n\n"
+    "⭐ <b>التقييمات:</b>\n"
+    "يمكنك تقييم البوت من نجمة إلى خمس نجوم.\n\n"
+    "⚠️ <b>تنبيه:</b>\n"
+    "تقييمات المجتمع لا تضمن سلامة السكربتات أو موثوقيتها التقنية.\n\n"
+    "━━━━━━━━━━━━━━\n"
+    "📞 الدعم: @DX_QI\n"
+    "بوت هاكات و سكربتات PX"
+)
 
 bot = telebot.TeleBot(TOKEN)
 bot.remove_webhook()
@@ -25,6 +45,7 @@ search_mode = set()  # المستخدمون الذين ضغطوا زر البح�
 def main_menu_markup():
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     return markup
 
 
@@ -110,6 +131,7 @@ def send_script_card(chat_id, user_id, index, message_id=None):
         InlineKeyboardButton("📋 نسخ السكربت", callback_data=f"card_copy_{payload_key}")
     )
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
 
     if message_id:
@@ -252,6 +274,23 @@ def handle_menu_search(call):
     bot.send_message(
         call.message.chat.id,
         "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية         (مثل Blox Fruits) وسأجلبه لك فوراً.",
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_help")
+def handle_menu_help(call):
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    bot.send_message(
+        call.message.chat.id,
+        HELP_TEXT,
+        parse_mode="HTML",
+        reply_markup=markup,
     )
     try:
         bot.answer_callback_query(call.id)
