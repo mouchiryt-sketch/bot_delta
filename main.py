@@ -184,14 +184,19 @@ bypass_mode = set()  # المستخدمون الذين ضغطوا زر تجاو�
 
 
 def main_menu_markup():
+    # الترتيب (من اليمين لليسار في واجهة عربية):
+    # صف 1: سكربتات | هاكات   صف 2: البحث   صف 3: الشرح | سكربتات مفيدة   صف 4: البلاغ
     markup = InlineKeyboardMarkup()
-    markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
-    markup.add(InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"))
-    markup.add(InlineKeyboardButton(NSCRIPTS_BTN_TEXT, callback_data="menu_nscripts"))
-    markup.add(InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"))
-    markup.add(InlineKeyboardButton(BYPASS_BTN_TEXT, callback_data="menu_bypass"))
-    markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
-    markup.add(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
+    markup.row(
+        InlineKeyboardButton(NSCRIPTS_BTN_TEXT, callback_data="menu_nscripts"),
+        InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"),
+    )
+    markup.row(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.row(
+        InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"),
+        InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"),
+    )
+    markup.row(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
     return markup
 
 
