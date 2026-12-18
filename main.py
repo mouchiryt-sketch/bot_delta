@@ -10,6 +10,12 @@ CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
 HELP_BTN_TEXT = "ℹ️ شرح بوت"
+REPORT_BTN_TEXT = "📩 إرسال بلاغ"
+
+REPORT_PROMPT = (
+    "📩 <b>إرسال بلاغ</b>\n\n"
+    "اكتب البلاغ الذي تريد إرساله للإدارة:"
+)
 
 HELP_TEXT = (
     "ℹ️ <b>شرح بوت هاكات و سكربتات PX</b>\n\n"
@@ -40,12 +46,14 @@ scraper = cloudscraper.create_scraper(
 user_results = {}
 script_payload_cache = {}
 search_mode = set()  # المستخدمون الذين ضغطوا زر البحث وينتظرون إدخال الاسم
+report_mode = set()  # المستخدمون الذين ضغطوا زر البلاغ وينتظرون كتابة البلاغ
 
 
 def main_menu_markup():
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
     markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
+    markup.add(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
     return markup
 
 
@@ -70,6 +78,44 @@ def build_image_url(item):
     if raw_img.startswith("http://") or raw_img.startswith("https://"):
         return raw_img
     return ""
+
+
+def forward_report(message):
+    """يرسل البلاغ إلى CHAT_ID مع بيانات المرسل."""
+    user = message.from_user
+    uid = user.id if user else message.chat.id
+    full_name = html.escape(
+        " ".join(filter(None, [getattr(user, "first_name", None), getattr(user, "last_name", None)]))
+        or "غير معروف"
+    )
+    username = f"@{user.username}" if user and user.username else "لا يوجد"
+
+    header = (
+        "📩 <b>بلاغ جديد</b>\n\n"
+        f"👤 <b>الاسم:</b> {full_name}\n"
+        f"🔗 <b>اليوزر:</b> {html.escape(username)}\n"
+        f"🆔 <b>الآيدي:</b> <code>{uid}</code>"
+    )
+
+    try:
+        if message.content_type == "text":
+            body = html.escape((message.text or "")[:3000])
+            bot.send_message(
+                CHAT_ID,
+                f"{header}\n\n📝 <b>البلاغ:</b>\n{body}",
+                parse_mode="HTML",
+            )
+        else:
+            bot.send_message(CHAT_ID, header, parse_mode="HTML")
+            bot.copy_message(CHAT_ID, message.chat.id, message.message_id)
+        report_mode.discard(uid)
+        bot.reply_to(
+            message,
+            "✅ تم إرسال بلاغك للإدارة، شكراً لك.",
+            reply_markup=main_menu_markup(),
+        )
+    except Exception:
+        bot.reply_to(message, "⚠️ تعذر إرسال البلاغ، حاول مرة أخرى لاحقاً.")
 
 
 def send_script_card(chat_id, user_id, index, message_id=None):
@@ -164,6 +210,7 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 def send_welcome(message):
     uid = message.from_user.id if message.from_user else message.chat.id
     search_mode.discard(uid)
+    report_mode.discard(uid)
 
     user = message.from_user
     name = html.escape(user.first_name) if user and user.first_name else "عزيزي المستخدم"
@@ -194,6 +241,11 @@ def search_scriptblox(message):
     uid = message.from_user.id if message.from_user else message.chat.id
     query = (message.text or "").strip()
     if not query or query.startswith("/"):
+        return
+
+    # وضع البلاغ: أي رسالة يرسلها المستخدم تذهب للإدارة
+    if uid in report_mode:
+        forward_report(message)
         return
 
     # إذا لم يضغط المستخدم زر البحث، نعرض له الزر
@@ -265,14 +317,36 @@ def search_scriptblox(message):
     send_script_card(message.chat.id, uid, 0)
 
 
+@bot.message_handler(
+    content_types=["photo", "video", "document", "voice", "audio", "video_note", "sticker"],
+    func=lambda message: (message.from_user.id if message.from_user else message.chat.id)
+    in report_mode,
+)
+def report_media(message):
+    forward_report(message)
+
+
 @bot.callback_query_handler(func=lambda call: call.data == "menu_search")
 def handle_menu_search(call):
     uid = call.from_user.id if call.from_user else call.message.chat.id
     search_mode.add(uid)
+    report_mode.discard(uid)
     bot.send_message(
         call.message.chat.id,
         "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية         (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_report")
+def handle_menu_report(call):
+    uid = call.from_user.id if call.from_user else call.message.chat.id
+    report_mode.add(uid)
+    search_mode.discard(uid)
+    bot.send_message(call.message.chat.id, REPORT_PROMPT, parse_mode="HTML")
     try:
         bot.answer_callback_query(call.id)
     except Exception:
