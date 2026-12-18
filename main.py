@@ -4,7 +4,7 @@ import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton
 import cloudscraper
 
-# ضع التوكن الجديد في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
+# ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
 TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
 CHAT_ID = 8507769505
 
@@ -144,9 +144,27 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 def send_welcome(message):
     uid = message.from_user.id if message.from_user else message.chat.id
     search_mode.discard(uid)
+
+    user = message.from_user
+    name = html.escape(user.first_name) if user and user.first_name else "عزيزي المستخدم"
+
+    welcome_text = (
+        f"🎮 <b>مرحباً بك {name}</b>\n\n\n"
+        "من خلال هذا البوت يمكنك الوصول إلى:\n\n"
+        "➤ سكربتات وأدوات للمابات\n"
+        "➤ البحث عن السكربتات بسهولة\n"
+        "➤ أدوات وأوامر مفيدة\n"
+        "➤ أقسام متنوعة وسهلة الاستخدام\n\n"
+        "شكراً لك على استخدام البوت.\n\n"
+        "━━━━━━━━━━━━━━\n"
+        "📌 سبحان الله والحمد لله\n"
+        "📞 الدعم: @DX_QI"
+    )
+
     bot.send_message(
         message.chat.id,
-        "👋🏻 أهلاً بك! اضغط على الزر لبدء البحث عن السكربتات.",
+        welcome_text,
+        parse_mode="HTML",
         reply_markup=main_menu_markup(),
     )
 
@@ -233,7 +251,7 @@ def handle_menu_search(call):
     search_mode.add(uid)
     bot.send_message(
         call.message.chat.id,
-        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية         (مثل Blox Fruits) وسأجلبه لك فوراً.",
+        "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية (مثل Blox Fruits) وسأجلبه لك فوراً.",
     )
     try:
         bot.answer_callback_query(call.id)
