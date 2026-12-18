@@ -11,6 +11,13 @@ CHAT_ID = 8507769505
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
 HELP_BTN_TEXT = "ℹ️ شرح بوت"
 REPORT_BTN_TEXT = "📩 إرسال بلاغ"
+HACKS_BTN_TEXT = "🎮 هاكات روبلوكس"
+
+HACKS_LINKS = [
+    ("Delta Executor", "https://delta-executor.com/download/"),
+    ("Codex Executor", "https://codexexecutor.net/android/"),
+    ("Arceus X", "https://arceusx.com/"),
+]
 
 REPORT_PROMPT = (
     "📩 <b>إرسال بلاغ</b>\n\n"
@@ -52,6 +59,7 @@ report_mode = set()  # المستخدمون الذين ضغطوا زر البل�
 def main_menu_markup():
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.add(InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"))
     markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     markup.add(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
     return markup
@@ -347,6 +355,24 @@ def handle_menu_report(call):
     report_mode.add(uid)
     search_mode.discard(uid)
     bot.send_message(call.message.chat.id, REPORT_PROMPT, parse_mode="HTML")
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_hacks")
+def handle_menu_hacks(call):
+    markup = InlineKeyboardMarkup()
+    for name, url in HACKS_LINKS:
+        markup.add(InlineKeyboardButton(name, url=url))
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    bot.send_message(
+        call.message.chat.id,
+        "🎮 <b>هاكات روبلوكس</b>\n\nاختر أحد التطبيقات للتحميل:",
+        parse_mode="HTML",
+        reply_markup=markup,
+    )
     try:
         bot.answer_callback_query(call.id)
     except Exception:
