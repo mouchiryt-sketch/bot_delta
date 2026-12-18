@@ -1,5 +1,6 @@
 import html
 import os
+import re
 import telebot
 from telebot.types import (
     BotCommand,
@@ -18,6 +19,15 @@ HELP_BTN_TEXT = "ℹ️ شرح بوت"
 REPORT_BTN_TEXT = "📩 إرسال بلاغ"
 HACKS_BTN_TEXT = "🎮 هاكات روبلوكس"
 SCRIPTS_BTN_TEXT = "🛠 سكربتات مفيدة"
+BYPASS_BTN_TEXT = "🔓 تجاوز مفتاح دلتا"
+
+# إعدادات خدمة التجاوز
+BYPASS_SITE = "https://x1ink.xyz/"
+# عنوان الطلب الفعلي الذي يرسله الموقع عند الضغط على "تجاوز"
+# (يظهر في المتصفح: F12 ← Network). اتركه فارغاً = الزر غير مفعّل بعد.
+BYPASS_API_URL = ""
+# اسم الحقل الذي يحمل الرابط في ذلك الطلب
+BYPASS_API_FIELD = "url"
 
 # السكربتات المفيدة: (المفتاح، نص الزر، محتوى السكربت)
 # الترتيب هنا هو نفس ترتيب الأزرار في القائمة (زرّان في كل صف)
@@ -86,6 +96,7 @@ user_results = {}
 script_payload_cache = {}
 search_mode = set()  # المستخدمون الذين ضغطوا زر البحث وينتظرون إدخال الاسم
 report_mode = set()  # المستخدمون الذين ضغطوا زر البلاغ وينتظرون كتابة البلاغ
+bypass_mode = set()  # المستخدمون الذين ضغطوا زر تجاوز مفتاح دلتا وينتظرون إرسال الرابط
 
 
 def main_menu_markup():
@@ -93,6 +104,7 @@ def main_menu_markup():
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
     markup.add(InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"))
     markup.add(InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"))
+    markup.add(InlineKeyboardButton(BYPASS_BTN_TEXT, callback_data="menu_bypass"))
     markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     markup.add(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
     return markup
@@ -247,11 +259,74 @@ def send_script_card(chat_id, user_id, index, message_id=None):
     )
 
 
+def bypass_link(link):
+    """يرسل الرابط لموقع التجاوز ويرجع النتيجة كنص."""
+    if not BYPASS_API_URL:
+        raise RuntimeError("not_configured")
+
+    response = scraper.post(
+        BYPASS_API_URL,
+        data={BYPASS_API_FIELD: link},
+        headers={"Accept": "application/json", "Referer": BYPASS_SITE},
+        timeout=45,
+    )
+    response.raise_for_status()
+
+    candidate = ""
+    try:
+        data = response.json()
+    except ValueError:
+        data = None
+
+    if isinstance(data, dict):
+        for field in ("result", "bypassed", "key", "url", "link", "destination"):
+            value = data.get(field)
+            if isinstance(value, str) and value.strip():
+                candidate = value.strip()
+                break
+    elif data is None:
+        candidate = response.text.strip()
+
+    if not candidate:
+        raise RuntimeError("empty_result")
+    return candidate[:1000]
+
+
+def handle_bypass_request(message, uid):
+    link = (message.text or "").strip()
+    if not re.match(r"^https?://\S{4,500}$", link):
+        bot.reply_to(message, "⚠️ أرسل رابطاً صحيحاً يبدأ بـ https://")
+        return
+
+    bypass_mode.discard(uid)
+    wait_msg = bot.reply_to(message, "⏳ جاري تجاوز الرابط، انتظر قليلاً...")
+
+    try:
+        result = bypass_link(link)
+        text = f"✅ <b>تم التجاوز</b>\n\n<code>{html.escape(result)}</code>"
+    except RuntimeError as e:
+        if str(e) == "not_configured":
+            text = "⚠️ هذه الخدمة غير مفعّلة حالياً."
+        else:
+            text = "❌ لم يرجع الموقع نتيجة، تأكد من الرابط وحاول لاحقاً."
+    except Exception:
+        text = "❌ تعذر الاتصال بالموقع، حاول لاحقاً."
+
+    bot.edit_message_text(
+        text,
+        chat_id=message.chat.id,
+        message_id=wait_msg.message_id,
+        parse_mode="HTML",
+        reply_markup=main_menu_markup(),
+    )
+
+
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
     uid = message.from_user.id if message.from_user else message.chat.id
     search_mode.discard(uid)
     report_mode.discard(uid)
+    bypass_mode.discard(uid)
 
     user = message.from_user
     name = html.escape(user.first_name) if user and user.first_name else "عزيزي المستخدم"
@@ -282,6 +357,11 @@ def search_scriptblox(message):
     uid = message.from_user.id if message.from_user else message.chat.id
     query = (message.text or "").strip()
     if not query or query.startswith("/"):
+        return
+
+    # وضع تجاوز مفتاح دلتا: الرسالة المتوقعة هي الرابط
+    if uid in bypass_mode:
+        handle_bypass_request(message, uid)
         return
 
     # وضع البلاغ: أي رسالة يرسلها المستخدم تذهب للإدارة
@@ -372,6 +452,7 @@ def handle_menu_search(call):
     uid = call.from_user.id if call.from_user else call.message.chat.id
     search_mode.add(uid)
     report_mode.discard(uid)
+    bypass_mode.discard(uid)
     bot.send_message(
         call.message.chat.id,
         "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية         (مثل Blox Fruits) وسأجلبه لك فوراً.",
@@ -387,6 +468,7 @@ def handle_menu_report(call):
     uid = call.from_user.id if call.from_user else call.message.chat.id
     report_mode.add(uid)
     search_mode.discard(uid)
+    bypass_mode.discard(uid)
     bot.send_message(call.message.chat.id, REPORT_PROMPT, parse_mode="HTML")
     try:
         bot.answer_callback_query(call.id)
@@ -405,6 +487,24 @@ def handle_menu_hacks(call):
         "🎮 <b>هاكات روبلوكس</b>\n\nاختر أحد التطبيقات للتحميل:",
         parse_mode="HTML",
         reply_markup=markup,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_bypass")
+def handle_menu_bypass(call):
+    uid = call.from_user.id if call.from_user else call.message.chat.id
+    bypass_mode.add(uid)
+    search_mode.discard(uid)
+    report_mode.discard(uid)
+    bot.send_message(
+        call.message.chat.id,
+        "🔓 <b>تجاوز مفتاح دلتا</b>\n\n"
+        "أرسل الآن رابط المفتاح الذي ظهر لك في Delta:",
+        parse_mode="HTML",
     )
     try:
         bot.answer_callback_query(call.id)
