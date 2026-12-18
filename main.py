@@ -12,6 +12,33 @@ SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
 HELP_BTN_TEXT = "ℹ️ شرح بوت"
 REPORT_BTN_TEXT = "📩 إرسال بلاغ"
 HACKS_BTN_TEXT = "🎮 هاكات روبلوكس"
+SCRIPTS_BTN_TEXT = "🛠 سكربتات مفيدة"
+
+# السكربتات المفيدة: (المفتاح، نص الزر، محتوى السكربت)
+# الترتيب هنا هو نفس ترتيب الأزرار في القائمة (زرّان في كل صف)
+USEFUL_SCRIPTS = [
+    ("fly", "✈️ طيران",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/MrLamon/MLamon-Hub/refs/heads/main/Protected_8230641029096510.txt"))()'),
+    ("emotes", "💃 رقصات",
+     'loadstring(game:HttpGet("https://rawscripts.net/raw/Universal-Script-Free-All-Emotes-102066"))()'),
+    ("aimbot", "🎯 إيم بوت",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/HomeMadeScripts/Camlock-aimlock/main/obf_Wxr6QgzF76G1y2Ch77KN4Zt5Nz0A6GIl61gitv3mRR2t3V103al5d0g26s4KY04r.lua.txt"))()'),
+    ("esp", "🔍 كشف اللاعب",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/PETRy-com44/esp/refs/heads/main/obfuscated_script-1770935415752.lua.txt"))()'),
+    ("autoclick", "🖱 أوتو كليكر",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/as6cd0/SP_Hub/refs/heads/main/AutoClicker"))()'),
+    ("speed", "⚡ سرعة",
+     'loadstring(game:HttpGet("https://pastebin.com/raw/0m52kRnj"))()'),
+    ("nav", "🚶 التنقّل",
+     "loadstring(game:HttpGet('https://raw.githubusercontent.com/Ndora1/Ndora1/main/Nokies'))()"),
+    ("lock", "🔒 القفل",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/Sector9922/SECTOR-SHIFT-LOCK/main/SECTOR%20SHIFT%20LOCK"))()'),
+    ("grief", "💥 التخريب",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/VR7ss/OMK/refs/heads/main/VR7-ON-TOP"))()'),
+    ("gravity", "🌌 الجاذبية",
+     'loadstring(game:HttpGet("https://raw.githubusercontent.com/MrLamon/MLamon-Hub/refs/heads/main/Gravity-MLamon-Hub.txt"))()'),
+]
+USEFUL_SCRIPTS_MAP = {key: (label, code) for key, label, code in USEFUL_SCRIPTS}
 
 HACKS_LINKS = [
     ("Delta Executor", "https://delta-executor.com/download/"),
@@ -60,6 +87,7 @@ def main_menu_markup():
     markup = InlineKeyboardMarkup()
     markup.add(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
     markup.add(InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"))
+    markup.add(InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"))
     markup.add(InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"))
     markup.add(InlineKeyboardButton(REPORT_BTN_TEXT, callback_data="menu_report"))
     return markup
@@ -372,6 +400,68 @@ def handle_menu_hacks(call):
         "🎮 <b>هاكات روبلوكس</b>\n\nاختر أحد التطبيقات للتحميل:",
         parse_mode="HTML",
         reply_markup=markup,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_scripts")
+def handle_menu_scripts(call):
+    markup = InlineKeyboardMarkup(row_width=2)
+    markup.add(
+        *[
+            InlineKeyboardButton(label, callback_data=f"useful_{key}")
+            for key, label, _ in USEFUL_SCRIPTS
+        ]
+    )
+    markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    bot.send_message(
+        call.message.chat.id,
+        "🛠 <b>السكربتات المفيدة</b>\n\nاختر السكربت:",
+        parse_mode="HTML",
+        reply_markup=markup,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("useful_"))
+def handle_useful_script(call):
+    key = (call.data or "").replace("useful_", "", 1)
+    item = USEFUL_SCRIPTS_MAP.get(key)
+    if not item:
+        bot.answer_callback_query(call.id, "⚠️ السكربت غير متوفر.", show_alert=True)
+        return
+
+    label, code = item
+    bot.send_message(
+        call.message.chat.id,
+        f"{html.escape(label)}\n\n"
+        f'<pre><code class="language-lua">{html.escape(code)}</code></pre>',
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_main")
+def handle_menu_main(call):
+    try:
+        bot.delete_message(call.message.chat.id, call.message.message_id)
+    except Exception:
+        pass
+    bot.send_message(
+        call.message.chat.id,
+        "القائمة الرئيسية 👇",
+        reply_markup=main_menu_markup(),
     )
     try:
         bot.answer_callback_query(call.id)
