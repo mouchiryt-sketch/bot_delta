@@ -1,6 +1,8 @@
 import html
+import json
 import os
 import re
+import threading
 import telebot
 from telebot.types import (
     BotCommand,
@@ -196,6 +198,88 @@ script_payload_cache = {}
 search_mode = set()  # المستخدمون الذين ضغطوا زر البحث وينتظرون إدخال الاسم
 report_mode = set()  # المستخدمون الذين ضغطوا زر البلاغ وينتظرون كتابة البلاغ
 bypass_mode = set()  # المستخدمون الذين ضغطوا زر تجاوز مفتاح دلتا وينتظرون إرسال الرابط
+
+
+# ─────────────────────────────────────────────
+# إشعار المستخدم الجديد: يصلك إشعار مرة واحدة فقط عند أول استخدام للبوت
+# (يُحفظ الآيديات في ملف users.json بجانب الكود)
+# ─────────────────────────────────────────────
+USERS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.json")
+_users_lock = threading.Lock()
+
+
+def _load_known_users():
+    try:
+        with open(USERS_FILE, "r", encoding="utf-8") as f:
+            return set(int(x) for x in json.load(f))
+    except Exception:
+        return set()
+
+
+known_users = _load_known_users()
+
+
+def _save_known_users():
+    try:
+        tmp_path = USERS_FILE + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(sorted(known_users), f)
+        os.replace(tmp_path, USERS_FILE)
+    except Exception as e:
+        print(f"تعذر حفظ قائمة المستخدمين: {e}")
+
+
+def notify_new_user(user):
+    """إذا كان المستخدم جديداً: يسجّله ويرسل لك إشعاراً (الآيدي + الاسم + اليوزر)."""
+    if not user or getattr(user, "is_bot", False):
+        return
+    uid = user.id
+    if uid == CHAT_ID:
+        return
+
+    with _users_lock:
+        if uid in known_users:
+            return
+        known_users.add(uid)
+        _save_known_users()
+
+    full_name = html.escape(
+        " ".join(filter(None, [user.first_name, getattr(user, "last_name", None)]))
+        or "غير معروف"
+    )
+    username = f"@{html.escape(user.username)}" if user.username else "لا يوجد"
+
+    try:
+        bot.send_message(
+            CHAT_ID,
+            "🆕 <b>مستخدم جديد دخل البوت</b>\n\n"
+            f"🆔 <b>الآيدي:</b> <code>{uid}</code>\n"
+            f"👤 <b>اسم الحساب:</b> {full_name}\n"
+            f"🔗 <b>اليوزر:</b> {username}\n"
+            f"👥 <b>عدد المستخدمين:</b> {len(known_users)}",
+            parse_mode="HTML",
+        )
+    except Exception:
+        pass
+
+
+# نلتقط كل تحديث (رسالة أو ضغطة زر) قبل معالجته، فيشمل أي طريقة يستخدم بها المستخدم البوت
+_original_process_new_updates = bot.process_new_updates
+
+
+def _process_new_updates_with_tracking(updates):
+    for update in updates:
+        try:
+            if getattr(update, "message", None):
+                notify_new_user(update.message.from_user)
+            elif getattr(update, "callback_query", None):
+                notify_new_user(update.callback_query.from_user)
+        except Exception:
+            pass
+    _original_process_new_updates(updates)
+
+
+bot.process_new_updates = _process_new_updates_with_tracking
 
 
 def main_menu_markup():
