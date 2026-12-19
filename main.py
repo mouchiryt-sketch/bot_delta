@@ -14,15 +14,17 @@ import cloudscraper
 
 
 class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
-    """لوحة أزرار تلوّن كل صف تلقائياً: صف أخضر ثم صف أحمر ثم أخضر ... وهكذا.
+    """لوحة أزرار تلوّن كل صف تلقائياً:
+    الزر الكبير (وحده في الصف) = أحمر ، والأزرار اللي جنب بعض = أخضر.
     التلوين يتم عند إرسال اللوحة، فيشمل كل القوائم بدون تعديل كل زر."""
 
-    ROW_STYLES = ("success", "danger")  # success = أخضر ، danger = أحمر
+    SINGLE_STYLE = "danger"   # أحمر
+    MULTI_STYLE = "success"   # أخضر
 
     def to_dict(self):
         data = super().to_dict()
-        for i, row in enumerate(data.get("inline_keyboard", [])):
-            style = self.ROW_STYLES[i % len(self.ROW_STYLES)]
+        for row in data.get("inline_keyboard", []):
+            style = self.SINGLE_STYLE if len(row) == 1 else self.MULTI_STYLE
             for button in row:
                 button["style"] = style
         return data
@@ -918,7 +920,6 @@ def codes_menu_markup():
     for item in MAP_CODES:
         markup.add(InlineKeyboardButton(item["label"], callback_data=f"codes_{item['key']}"))
     markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
-    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
     return markup
 
 
