@@ -238,6 +238,26 @@ HELP_TEXT = (
 bot = telebot.TeleBot(TOKEN)
 bot.remove_webhook()
 
+
+# حذف تلقائي لكل رسائل البوت (نصوص، صور، ملفات، وردود reply) بعد 20 دقيقة
+# بشرط تكون مرسلة في قروب/سوبر قروب. في الخاص ما تنحذف أي رسالة.
+def _auto_delete_in_groups(original):
+    def wrapper(*args, **kwargs):
+        sent = original(*args, **kwargs)
+        try:
+            chat = getattr(sent, "chat", None)
+            if chat is not None and chat.type in ("group", "supergroup"):
+                schedule_delete(chat.id, sent.message_id)
+        except Exception:
+            pass
+        return sent
+
+    return wrapper
+
+
+for _method_name in ("send_message", "send_photo", "send_document"):
+    setattr(bot, _method_name, _auto_delete_in_groups(getattr(bot, _method_name)))
+
 scraper = cloudscraper.create_scraper(
     browser={"browser": "chrome", "platform": "windows", "desktop": True}
 )
@@ -415,7 +435,7 @@ def forward_report(message):
         bot.reply_to(message, "⚠️ تعذر إرسال البلاغ، حاول مرة أخرى لاحقاً.")
 
 
-SEARCH_TTL_SECONDS = 20 * 60  # نتيجة البحث تختفي لحالها بعد 20 دقيقة
+SEARCH_TTL_SECONDS = 20 * 60  # أي رسالة يرسلها البوت في القروب تختفي لحالها بعد 20 دقيقة
 
 
 def schedule_delete(chat_id, message_id, delay=SEARCH_TTL_SECONDS):
@@ -500,26 +520,24 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 
     if image_url:
         try:
-            sent = bot.send_photo(
+            bot.send_photo(
                 chat_id,
                 image_url,
                 caption=card_text[:1024],
                 reply_markup=markup,
                 parse_mode="HTML",
             )
-            schedule_delete(chat_id, sent.message_id)
             return
         except Exception:
             pass
 
-    sent = bot.send_message(
+    bot.send_message(
         chat_id,
         card_text,
         reply_markup=markup,
         parse_mode="HTML",
         disable_web_page_preview=True,
     )
-    schedule_delete(chat_id, sent.message_id)
 
 
 def bypass_link(link):
