@@ -615,6 +615,21 @@ def search_scriptblox(message):
         forward_report(message)
         return
 
+    # بحث سريع بدون زر: اكتب  بحث  ثم اسم الماب (مثال: بحث Blox Fruits)
+    quick = re.match(r"^\s*بحث(?:\s+(.+))?$", query, re.S)
+    if quick:
+        quick_query = (quick.group(1) or "").strip()
+        if not quick_query:
+            # كتب كلمة "بحث" فقط: نفعّل وضع البحث وينتظر الاسم
+            search_mode.add(uid)
+            bot.reply_to(
+                message,
+                "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية (مثل Blox Fruits) وسأجلبه لك فوراً.",
+            )
+            return
+        query = quick_query
+        search_mode.add(uid)
+
     # إذا لم يضغط المستخدم زر البحث، نعرض له الزر
     if uid not in search_mode:
         bot.send_message(
