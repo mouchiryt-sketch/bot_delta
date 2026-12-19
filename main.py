@@ -634,6 +634,17 @@ def search_scriptblox(message):
         forward_report(message)
         return
 
+    # كلمة "سكربتات" تفتح قائمة السكربتات مباشرة (نفس زر 📂 سكربتات)
+    if query == "سكربتات":
+        search_mode.discard(uid)
+        bot.send_message(
+            message.chat.id,
+            "📂 <b>سكربتات</b>\n\nاختر السكربت:",
+            parse_mode="HTML",
+            reply_markup=new_scripts_markup(NEW_SCRIPTS_MENU),
+        )
+        return
+
     # بحث سريع بدون زر: اكتب  بحث  ثم اسم الماب (مثال: بحث Blox Fruits)
     quick = re.match(r"^\s*بحث(?:\s+(.+))?$", query, re.S)
     if quick:
