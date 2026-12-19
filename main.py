@@ -680,6 +680,9 @@ def search_scriptblox(message):
 
     # إذا لم يضغط المستخدم زر البحث، نعرض له الزر
     if uid not in search_mode:
+        # في القروب: نتجاهل الرسائل العادية بصمت (نرد فقط على "بحث" و"سكربتات")
+        if message.chat.type in ("group", "supergroup"):
+            return
         bot.send_message(
             message.chat.id,
             "اضغط على الزر أولاً لبدء البحث 👇",
