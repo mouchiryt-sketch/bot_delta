@@ -14,17 +14,20 @@ import cloudscraper
 
 
 class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
-    """لوحة أزرار تلوّن كل صف تلقائياً:
-    الزر الكبير (وحده في الصف) = أحمر ، والأزرار اللي جنب بعض = أخضر.
-    التلوين يتم عند إرسال اللوحة، فيشمل كل القوائم بدون تعديل كل زر."""
+    """لوحة أزرار تلوّن الصفوف تلقائياً (success = أخضر ، danger = أحمر):
+    - القوائم العادية: صف أخضر ثم صف أحمر بالتناوب.
+    - القائمة الرئيسية فقط (by_size=True): الزر الكبير أحمر واللي جنب بعض أخضر."""
 
-    SINGLE_STYLE = "danger"   # أحمر
-    MULTI_STYLE = "success"   # أخضر
+    ROW_STYLES = ("success", "danger")
+    by_size = False
 
     def to_dict(self):
         data = super().to_dict()
-        for row in data.get("inline_keyboard", []):
-            style = self.SINGLE_STYLE if len(row) == 1 else self.MULTI_STYLE
+        for i, row in enumerate(data.get("inline_keyboard", [])):
+            if self.by_size:
+                style = "danger" if len(row) == 1 else "success"
+            else:
+                style = self.ROW_STYLES[i % len(self.ROW_STYLES)]
             for button in row:
                 button["style"] = style
         return data
@@ -336,6 +339,7 @@ def main_menu_markup():
     # الترتيب (من اليمين لليسار في واجهة عربية):
     # صف 1: سكربتات | هاكات   صف 2: البحث   صف 3: الشرح | سكربتات مفيدة   صف 4: البلاغ
     markup = InlineKeyboardMarkup()
+    markup.by_size = True  # القائمة الرئيسية فقط: الكبير أحمر واللي جنب بعض أخضر
     markup.row(
         InlineKeyboardButton(NSCRIPTS_BTN_TEXT, callback_data="menu_nscripts"),
         InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"),
