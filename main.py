@@ -415,6 +415,23 @@ def forward_report(message):
         bot.reply_to(message, "⚠️ تعذر إرسال البلاغ، حاول مرة أخرى لاحقاً.")
 
 
+SEARCH_TTL_SECONDS = 20 * 60  # نتيجة البحث تختفي لحالها بعد 20 دقيقة
+
+
+def schedule_delete(chat_id, message_id, delay=SEARCH_TTL_SECONDS):
+    """يحذف الرسالة تلقائياً بعد المدة المحددة (لا يسبب خطأ إذا انحذفت قبلها)."""
+
+    def _delete():
+        try:
+            bot.delete_message(chat_id, message_id)
+        except Exception:
+            pass
+
+    timer = threading.Timer(delay, _delete)
+    timer.daemon = True
+    timer.start()
+
+
 def send_script_card(chat_id, user_id, index, message_id=None):
     scripts = user_results.get(user_id, [])
     if not scripts or index < 0 or index >= len(scripts):
@@ -483,24 +500,26 @@ def send_script_card(chat_id, user_id, index, message_id=None):
 
     if image_url:
         try:
-            bot.send_photo(
+            sent = bot.send_photo(
                 chat_id,
                 image_url,
                 caption=card_text[:1024],
                 reply_markup=markup,
                 parse_mode="HTML",
             )
+            schedule_delete(chat_id, sent.message_id)
             return
         except Exception:
             pass
 
-    bot.send_message(
+    sent = bot.send_message(
         chat_id,
         card_text,
         reply_markup=markup,
         parse_mode="HTML",
         disable_web_page_preview=True,
     )
+    schedule_delete(chat_id, sent.message_id)
 
 
 def bypass_link(link):
