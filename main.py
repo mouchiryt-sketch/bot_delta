@@ -249,18 +249,22 @@ def notify_new_user(user):
     )
     username = f"@{html.escape(user.username)}" if user.username else "لا يوجد"
 
-    try:
-        bot.send_message(
-            CHAT_ID,
-            "🆕 <b>مستخدم جديد دخل البوت</b>\n\n"
-            f"🆔 <b>الآيدي:</b> <code>{uid}</code>\n"
-            f"👤 <b>اسم الحساب:</b> {full_name}\n"
-            f"🔗 <b>اليوزر:</b> {username}\n"
-            f"👥 <b>عدد المستخدمين:</b> {len(known_users)}",
-            parse_mode="HTML",
-        )
-    except Exception:
-        pass
+    text = (
+        "🆕 <b>مستخدم جديد دخل البوت</b>\n\n"
+        f"🆔 <b>الآيدي:</b> <code>{uid}</code>\n"
+        f"👤 <b>اسم الحساب:</b> {full_name}\n"
+        f"🔗 <b>اليوزر:</b> {username}\n"
+        f"👥 <b>عدد المستخدمين:</b> {len(known_users)}"
+    )
+
+    def _send():
+        try:
+            bot.send_message(CHAT_ID, text, parse_mode="HTML")
+        except Exception:
+            pass
+
+    # نرسل الإشعار في خيط منفصل حتى لا يؤخر رد البوت على المستخدم
+    threading.Thread(target=_send, daemon=True).start()
 
 
 # نلتقط كل تحديث (رسالة أو ضغطة زر) قبل معالجته، فيشمل أي طريقة يستخدم بها المستخدم البوت
