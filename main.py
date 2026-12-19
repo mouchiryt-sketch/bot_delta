@@ -37,6 +37,7 @@ REPORT_BTN_TEXT = "📩 إرسال بلاغ"
 HACKS_BTN_TEXT = "🎮 هاكات روبلوكس"
 SCRIPTS_BTN_TEXT = "🛠 سكربتات مفيدة"
 NSCRIPTS_BTN_TEXT = "📂 سكربتات"
+CODES_BTN_TEXT = "🗒️ أكواد مابات"
 BYPASS_BTN_TEXT = "🔓 تجاوز مفتاح دلتا"
 
 # إعدادات خدمة التجاوز
@@ -155,6 +156,49 @@ for _item in NEW_SCRIPTS_MENU:
             NEW_SCRIPTS_BY_KEY[_child["key"]] = _child
     else:
         NEW_SCRIPTS_BY_KEY[_item["key"]] = _item
+
+# ─────────────────────────────────────────────
+# قائمة "🗒️ أكواد مابات": كل عنصر = (المفتاح، نص الزر، العنوان، الأكواد، سطر الختام)
+# كل كود يظهر لحاله، وبالضغط عليه في تيليجرام ينسخ مباشرة
+# ─────────────────────────────────────────────
+MAP_CODES = [
+    {
+        "key": "bf",
+        "label": "Blox Fruit | بلوكس فروت  🔥",
+        "title": "أكواد بلوكس فروت :-)",
+        "codes": [
+            "1LOSTADMIN",
+            "ADMINFIGHT",
+            "GIFTING_HOURS",
+            "Sub2Fer999",
+            "Enyu_is_Pro",
+            "JCWK",
+            "MagicBUS",
+            "KittGaming",
+            "Sub2CaptainMaui",
+            "ADMIN_STRENGTH",
+            "DRAGONABUSE",
+            "NOOB2PRO",
+            "DEVSCOOKING",
+        ],
+        "footer": "اي كود تضغط عليه ينسخ مباشرةً ❕",
+    },
+    {
+        "key": "dandy",
+        "label": "داندي وورلد | dandy World 🔥",
+        "title": "أكواد داندي وورلد :-)",
+        "codes": ["ACHOR"],
+        "footer": "أي كود تضغط عليه ينسخ مباشرةً❕",
+    },
+    {
+        "key": "n99",
+        "label": "99 ليلة في الغابة 🔥",
+        "title": "كل الاكواد شغاله 🌞",
+        "codes": ["awardwinner_yay", "forestwakesup26"],
+        "footer": "أي كود تكبس عليه ينتسخ عندك فورا ❕",
+    },
+]
+MAP_CODES_BY_KEY = {item["key"]: item for item in MAP_CODES}
 
 HACKS_LINKS = [
     ("Delta Executor", "https://delta-executor.com/download/"),
@@ -295,6 +339,7 @@ def main_menu_markup():
         InlineKeyboardButton(HACKS_BTN_TEXT, callback_data="menu_hacks"),
     )
     markup.row(InlineKeyboardButton(SEARCH_BTN_TEXT, callback_data="menu_search"))
+    markup.row(InlineKeyboardButton(CODES_BTN_TEXT, callback_data="menu_codes"))
     markup.row(
         InlineKeyboardButton(HELP_BTN_TEXT, callback_data="menu_help"),
         InlineKeyboardButton(SCRIPTS_BTN_TEXT, callback_data="menu_scripts"),
@@ -861,6 +906,57 @@ def handle_nscripts_script(call):
         parse_mode="HTML",
         reply_markup=markup,
         disable_web_page_preview=True,
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+def codes_menu_markup():
+    markup = InlineKeyboardMarkup(row_width=1)
+    for item in MAP_CODES:
+        markup.add(InlineKeyboardButton(item["label"], callback_data=f"codes_{item['key']}"))
+    markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    return markup
+
+
+def build_codes_text(item):
+    # كل كود داخل <code> مستقل = ينسخ لحاله بالضغط عليه
+    codes_block = "\n".join(f"<code>{html.escape(c)}</code>" for c in item["codes"])
+    return f"{html.escape(item['title'])}\n\n{codes_block}\n\n{html.escape(item['footer'])}"
+
+
+@bot.callback_query_handler(func=lambda call: call.data == "menu_codes")
+def handle_menu_codes(call):
+    bot.send_message(
+        call.message.chat.id,
+        "🗒️ <b>أكواد مابات</b>\n\nاختر الماب:",
+        parse_mode="HTML",
+        reply_markup=codes_menu_markup(),
+    )
+    try:
+        bot.answer_callback_query(call.id)
+    except Exception:
+        pass
+
+
+@bot.callback_query_handler(func=lambda call: (call.data or "").startswith("codes_"))
+def handle_map_codes(call):
+    key = (call.data or "").replace("codes_", "", 1)
+    item = MAP_CODES_BY_KEY.get(key)
+    if not item:
+        bot.answer_callback_query(call.id, "⚠️ الأكواد غير متوفرة.", show_alert=True)
+        return
+
+    markup = InlineKeyboardMarkup()
+    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
+    bot.send_message(
+        call.message.chat.id,
+        build_codes_text(item),
+        parse_mode="HTML",
+        reply_markup=markup,
     )
     try:
         bot.answer_callback_query(call.id)
