@@ -33,7 +33,7 @@ class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
         return data
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
-TOKEN = "9175320068:AAH54xK49MKwwTFt_VkJj_HKOJkdnimihMM"
+TOKEN = os.environ.get("BOT_TOKEN", "")
 CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
@@ -663,16 +663,15 @@ def search_scriptblox(message):
         )
         return
 
-    # بحث سريع بدون زر: اكتب  بحث  ثم اسم الماب (مثال: بحث Blox Fruits)
+    # بحث سريع بدون زر: اكتب "بحث" واسم الماب في نفس الرسالة (مثال: بحث Blox Fruits)
     quick = re.match(r"^\s*بحث(?:\s+(.+))?$", query, re.S)
     if quick:
         quick_query = (quick.group(1) or "").strip()
         if not quick_query:
-            # كتب كلمة "بحث" فقط: نفعّل وضع البحث وينتظر الاسم
-            search_mode.add(uid)
+            # كتب "بحث" لوحدها بدون اسم: نطلب منه يكتبها بنفس الرسالة، ولا ننتظر رسالة ثانية
             bot.reply_to(
                 message,
-                "🔍 أرسل الآن اسم الماب أو السكربت بالإنجليزية (مثل Blox Fruits) وسأجلبه لك فوراً.",
+                "✍️ اكتب كلمة «بحث» واسم الماب في نفس الرسالة، مثال:\nبحث Blox Fruits",
             )
             return
         query = quick_query
@@ -880,7 +879,6 @@ def new_scripts_markup(items, back_data=None):
     if back_data:
         markup.add(InlineKeyboardButton("🔙 رجوع", callback_data=back_data))
     markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
-    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
     return markup
 
 
