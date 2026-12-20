@@ -833,7 +833,6 @@ def handle_menu_scripts(call):
         ]
     )
     markup.add(InlineKeyboardButton("🔙 القائمة الرئيسية", callback_data="menu_main"))
-    markup.add(InlineKeyboardButton("❌ إغلاق", callback_data="card_close"))
     bot.send_message(
         call.message.chat.id,
         "🛠 <b>السكربتات المفيدة</b>\n\nاختر السكربت:",
