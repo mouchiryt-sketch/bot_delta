@@ -64,37 +64,50 @@ REQUIRED_CHANNELS = [
     ("scripts_pixel", "https://t.me/scripts_pixel"),
     ("pixel_scripts", "https://t.me/pixel_scripts"),
 ]
-SUB_CACHE_SECONDS = 10 * 60  # بعد التحقق الناجح، لا نعيد السؤال لهذا المستخدم إلا بعد هذي المدة
-_sub_cache = {}  # uid -> وقت انتهاء صلاحية التحقق
+VERIFIED_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "verified.json")
 _sub_lock = threading.Lock()
 
 
+def _load_verified():
+    try:
+        with open(VERIFIED_FILE, "r", encoding="utf-8") as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+
+_verified = _load_verified()
+
+
 def is_subscribed(uid, force=False):
-    """يتحقق من اشتراك المستخدم بكل القنوات المطلوبة (مع كاش مؤقت لتقليل الطلبات)."""
-    now = time.time()
+    """force=True: يسأل تيليجرام (مع /start وزر التحقق).
+    غير كذا: يعتمد على النتيجة المحفوظة فقط."""
     if not force:
         with _sub_lock:
-            exp = _sub_cache.get(uid)
-        if exp and exp > now:
-            return True
+            return uid in _verified
 
+    ok = True
     for channel, _ in REQUIRED_CHANNELS:
         try:
             member = bot.get_chat_member(f"@{channel}", uid)
-            subscribed = member.status not in ("left", "kicked")
+            if member.status in ("left", "kicked"):
+                ok = False
         except Exception as e:
-            # تعذر التحقق (مثلاً البوت مو أدمن بالقناة) → نعتبره غير مشترك للسلامة
             print(f"تعذر التحقق من @{channel}: {e}")
-            subscribed = False
-
-        if not subscribed:
-            with _sub_lock:
-                _sub_cache.pop(uid, None)
-            return False
+            ok = False
 
     with _sub_lock:
-        _sub_cache[uid] = now + SUB_CACHE_SECONDS
-    return True
+        if ok:
+            _verified.add(uid)
+        else:
+            _verified.discard(uid)
+        try:
+            with open(VERIFIED_FILE, "w", encoding="utf-8") as f:
+                json.dump(list(_verified), f)
+        except Exception as e:
+            print(f"تعذر حفظ التحقق: {e}")
+
+    return ok
 
 
 def subscription_markup():
