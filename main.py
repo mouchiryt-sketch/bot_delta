@@ -422,6 +422,10 @@ def _process_new_updates_with_tracking(updates):
         message = getattr(update, "message", None)
         callback = getattr(update, "callback_query", None)
 
+        # مهم: نسجل إن التحديث انقرأ حتى لو حجبناه، وإلا تيليجرام يعيد إرساله بلا نهاية
+        if update.update_id > bot.last_update_id:
+            bot.last_update_id = update.update_id
+
         try:
             if message:
                 notify_new_user(message.from_user)
@@ -439,7 +443,8 @@ def _process_new_updates_with_tracking(updates):
                 )
                 # مع /start نتحقق من جديد بدون الاعتماد على الكاش
                 if not is_subscribed(uid, force=is_start):
-                    if is_start:
+                    # رسالة التحقق في الخاص فقط، وفي القروب نتجاهل بصمت
+                    if is_start and message.chat.type == "private":
                         send_subscription_required(message.chat.id)
                     continue
             elif callback is not None and (callback.data or "") != "check_sub":
@@ -449,7 +454,7 @@ def _process_new_updates_with_tracking(updates):
                         # تنبيه منبثق فقط، بدون رسالة جديدة في المحادثة
                         bot.answer_callback_query(
                             callback.id,
-                            "🔒 اشترك بالقنوات ثم أرسل /start",
+                            "🔒 اشترك بالقنوات ثم أرسل /start في خاص البوت",
                             show_alert=True,
                         )
                     except Exception:
