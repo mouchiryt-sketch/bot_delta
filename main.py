@@ -34,7 +34,7 @@ class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
         return data
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
-TOKEN = "9175320068:AAF9xmDKD5t4lc-Yh2QC4KrmPb2lTo8-xKY"
+TOKEN = ""9175320068:AAF9xmDKD5t4lc-Yh2QC4KrmPb2lTo8-xKY
 CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
@@ -79,6 +79,20 @@ def _load_verified():
 _verified = _load_verified()
 
 
+def missing_channels(uid):
+    """يرجع القنوات اللي المستخدم مو مشترك فيها."""
+    missing = []
+    for channel, link in REQUIRED_CHANNELS:
+        try:
+            member = bot.get_chat_member(f"@{channel}", uid)
+            if member.status in ("left", "kicked"):
+                missing.append((channel, link))
+        except Exception as e:
+            print(f"تعذر التحقق من @{channel}: {e}")
+            missing.append((channel, link))
+    return missing
+
+
 def is_subscribed(uid, force=False):
     """force=True: يسأل تيليجرام (مع /start وزر التحقق).
     غير كذا: يعتمد على النتيجة المحفوظة فقط."""
@@ -86,15 +100,7 @@ def is_subscribed(uid, force=False):
         with _sub_lock:
             return uid in _verified
 
-    ok = True
-    for channel, _ in REQUIRED_CHANNELS:
-        try:
-            member = bot.get_chat_member(f"@{channel}", uid)
-            if member.status in ("left", "kicked"):
-                ok = False
-        except Exception as e:
-            print(f"تعذر التحقق من @{channel}: {e}")
-            ok = False
+    ok = not missing_channels(uid)
 
     with _sub_lock:
         if ok:
@@ -110,22 +116,24 @@ def is_subscribed(uid, force=False):
     return ok
 
 
-def subscription_markup():
+def subscription_markup(channels):
     markup = InlineKeyboardMarkup(row_width=1)
-    for channel, link in REQUIRED_CHANNELS:
+    for channel, link in channels:
         markup.add(InlineKeyboardButton(f"📢 اشترك في @{channel}", url=link))
     markup.add(InlineKeyboardButton("✅ تحققت من الاشتراك", callback_data="check_sub"))
     return markup
 
 
 def send_subscription_required(chat_id):
+    # في الخاص chat_id هو نفسه آيدي المستخدم
+    channels = missing_channels(chat_id) or REQUIRED_CHANNELS
     try:
         bot.send_message(
             chat_id,
-            "🔒 <b>لازم تشترك بالقنوات التالية قبل استخدام البوت:</b>\n\n"
+            "🔒 <b>لازم تشترك قبل استخدام البوت:</b>\n\n"
             "بعد الاشتراك اضغط «✅ تحققت من الاشتراك».",
             parse_mode="HTML",
-            reply_markup=subscription_markup(),
+            reply_markup=subscription_markup(channels),
         )
     except Exception:
         pass
@@ -495,6 +503,16 @@ def main_menu_markup():
 def notify_startup():
     if not CHAT_ID:
         return
+    # لو اشتغل البوت مرتين خلال دقيقة، ترسل رسالة التشغيل مرة وحدة فقط
+    lock = os.path.join(os.path.dirname(os.path.abspath(__file__)), "startup.lock")
+    try:
+        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > 60:
+            os.remove(lock)
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return
+    except OSError:
+        pass
     try:
         bot.send_message(
             CHAT_ID,
@@ -1162,6 +1180,14 @@ def handle_check_sub(call):
         except Exception:
             pass
     else:
+        try:
+            bot.edit_message_reply_markup(
+                chat_id=call.message.chat.id,
+                message_id=call.message.message_id,
+                reply_markup=subscription_markup(missing_channels(uid)),
+            )
+        except Exception:
+            pass  # الأزرار ما تغيرت
         try:
             bot.answer_callback_query(
                 call.id,
