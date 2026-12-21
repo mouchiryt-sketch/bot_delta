@@ -64,7 +64,9 @@ REQUIRED_CHANNELS = [
     ("pixel_scripts", "https://t.me/pixel_scripts"),
 ]
 SUB_CACHE_SECONDS = 10 * 60  # بعد التحقق الناجح، لا نعيد السؤال لهذا المستخدم إلا بعد هذي المدة
+SUB_PROMPT_COOLDOWN = 15  # لا نرسل رسالة "لازم تشترك" لنفس المستخدم أكثر من مرة كل هذي الثواني
 _sub_cache = {}  # uid -> وقت انتهاء صلاحية التحقق
+_sub_prompt_last = {}  # uid -> آخر وقت أُرسلت له رسالة الاشتراك
 _sub_lock = threading.Lock()
 
 
