@@ -58,15 +58,14 @@ BYPASS_API_FIELD = "url"
 # الاشتراك الإجباري: لازم المستخدم يكون مشترك بهذي القنوات قبل استخدام البوت
 # مهم: لازم تضيف البوت "أدمن" في كل قناة من هذي القنوات، وإلا تيليجرام يرفض
 # طلب التحقق من الاشتراك (getChatMember) ويفشل التحقق لكل المستخدمين.
+# رسالة الاشتراك تنرسل فقط مع /start
 # ─────────────────────────────────────────────
 REQUIRED_CHANNELS = [
     ("scripts_pixel", "https://t.me/scripts_pixel"),
     ("pixel_scripts", "https://t.me/pixel_scripts"),
 ]
 SUB_CACHE_SECONDS = 10 * 60  # بعد التحقق الناجح، لا نعيد السؤال لهذا المستخدم إلا بعد هذي المدة
-SUB_PROMPT_COOLDOWN = 15  # لا نرسل رسالة "لازم تشترك" لنفس المستخدم أكثر من مرة كل هذي الثواني
 _sub_cache = {}  # uid -> وقت انتهاء صلاحية التحقق
-_sub_prompt_last = {}  # uid -> آخر وقت أُرسلت له رسالة الاشتراك
 _sub_lock = threading.Lock()
 
 
@@ -82,10 +81,15 @@ def is_subscribed(uid, force=False):
     for channel, _ in REQUIRED_CHANNELS:
         try:
             member = bot.get_chat_member(f"@{channel}", uid)
-            if member.status in ("left", "kicked"):
-                return False
-        except Exception:
+            subscribed = member.status not in ("left", "kicked")
+        except Exception as e:
             # تعذر التحقق (مثلاً البوت مو أدمن بالقناة) → نعتبره غير مشترك للسلامة
+            print(f"تعذر التحقق من @{channel}: {e}")
+            subscribed = False
+
+        if not subscribed:
+            with _sub_lock:
+                _sub_cache.pop(uid, None)
             return False
 
     with _sub_lock:
@@ -413,25 +417,34 @@ def _process_new_updates_with_tracking(updates):
         except Exception:
             pass
 
-        # الاشتراك الإجباري: نحجب أي تحديث من مستخدم غير مشترك قبل ما يوصل لأي هاندلر،
-        # ما عدا ضغطة زر "✅ تحققت من الاشتراك" نفسها (لازم تمر عشان نعيد التحقق)
+        # الاشتراك الإجباري: رسالة الاشتراك تنرسل فقط مع /start
         try:
             if message is not None:
                 uid = message.from_user.id if message.from_user else message.chat.id
-                if not is_subscribed(uid):
-                    send_subscription_required(message.chat.id)
+                is_start = bool(
+                    re.match(r"^/start(?:@\w+)?(?:\s|$)", message.text or "")
+                )
+                # مع /start نتحقق من جديد بدون الاعتماد على الكاش
+                if not is_subscribed(uid, force=is_start):
+                    if is_start:
+                        send_subscription_required(message.chat.id)
                     continue
             elif callback is not None and (callback.data or "") != "check_sub":
                 uid = callback.from_user.id if callback.from_user else callback.message.chat.id
                 if not is_subscribed(uid):
                     try:
-                        bot.answer_callback_query(callback.id)
+                        # تنبيه منبثق فقط، بدون رسالة جديدة في المحادثة
+                        bot.answer_callback_query(
+                            callback.id,
+                            "🔒 اشترك بالقنوات ثم أرسل /start",
+                            show_alert=True,
+                        )
                     except Exception:
                         pass
-                    send_subscription_required(callback.message.chat.id)
                     continue
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"خطأ في التحقق من الاشتراك: {e}")
+            continue
 
         allowed_updates.append(update)
 
