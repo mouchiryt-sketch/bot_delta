@@ -34,7 +34,7 @@ class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
         return data
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
-TOKEN = os.environ.get("BOT_TOKEN", "")
+TOKEN = "9175320068:AAF9xmDKD5t4lc-Yh2QC4KrmPb2lTo8-xKY"
 CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
