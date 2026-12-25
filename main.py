@@ -34,7 +34,7 @@ class InlineKeyboardMarkup(_BaseInlineKeyboardMarkup):
         return data
 
 # ضع التوكن في متغير بيئة BOT_TOKEN (لا تكتبه داخل الكود)
-TOKEN = "9175320068:AAF9xmDKD5t4lc-Yh2QC4KrmPb2lTo8-xKY"
+TOKEN = os.environ.get("BOT_TOKEN", "")
 CHAT_ID = 8507769505
 
 SEARCH_BTN_TEXT = "🔍 البحث بالذكاء الاصطناعي"
@@ -114,6 +114,34 @@ def is_subscribed(uid, force=False):
             print(f"تعذر حفظ التحقق: {e}")
 
     return ok
+
+
+_fail_time = {}
+_prompt_last = {}
+FAIL_RECHECK = 30  # لو فشل التحقق، لا نعيد السؤال عن نفس المستخدم قبل هذي المدة
+PROMPT_COOLDOWN = 30  # رسالة الاشتراك لنفس المستخدم (غير /start) مرة كل هذي المدة
+
+
+def check_access(uid, force=False):
+    if force:
+        return is_subscribed(uid, force=True)
+    if is_subscribed(uid):
+        return True
+    now = time.time()
+    if now - _fail_time.get(uid, 0) < FAIL_RECHECK:
+        return False
+    ok = is_subscribed(uid, force=True)
+    if not ok:
+        _fail_time[uid] = now
+    return ok
+
+
+def prompt_allowed(uid):
+    now = time.time()
+    if now - _prompt_last.get(uid, 0) < PROMPT_COOLDOWN:
+        return False
+    _prompt_last[uid] = now
+    return True
 
 
 def subscription_markup(channels):
@@ -351,6 +379,29 @@ user_results = {}
 script_payload_cache = {}
 report_mode = set()  # المستخدمون الذين ضغطوا زر البلاغ وينتظرون كتابة البلاغ
 bypass_mode = set()  # المستخدمون الذين ضغطوا زر تجاوز مفتاح دلتا وينتظرون إرسال الرابط
+search_mode = set()  # المستخدمون (في الخاص) الذين ضغطوا زر البحث وينتظرون اسم الماب
+_mode_time = {}
+MODE_TTL = 10 * 60  # أي وضع انتظار ينتهي بعد 10 دقايق
+
+
+def set_mode(mode_set, uid):
+    mode_set.add(uid)
+    _mode_time[(id(mode_set), uid)] = time.time()
+
+
+def mode_active(mode_set, uid):
+    if uid not in mode_set:
+        return False
+    if time.time() - _mode_time.get((id(mode_set), uid), 0) > MODE_TTL:
+        mode_set.discard(uid)
+        return False
+    return True
+
+
+def clear_modes(uid):
+    report_mode.discard(uid)
+    bypass_mode.discard(uid)
+    search_mode.discard(uid)
 
 
 # ─────────────────────────────────────────────
@@ -442,32 +493,36 @@ def _process_new_updates_with_tracking(updates):
         except Exception:
             pass
 
-        # الاشتراك الإجباري: رسالة الاشتراك تنرسل فقط مع /start
+        # الاشتراك الإجباري
         try:
             if message is not None:
                 uid = message.from_user.id if message.from_user else message.chat.id
+                is_private = message.chat.type == "private"
                 is_start = bool(
                     re.match(r"^/start(?:@\w+)?(?:\s|$)", message.text or "")
                 )
-                # مع /start نتحقق من جديد بدون الاعتماد على الكاش
-                if not is_subscribed(uid, force=is_start):
-                    # رسالة التحقق في الخاص فقط، وفي القروب نتجاهل بصمت
-                    if is_start and message.chat.type == "private":
+                if not check_access(uid, force=is_start):
+                    # رسالة الاشتراك في الخاص فقط، وفي القروب نتجاهل بصمت
+                    if is_private and (is_start or prompt_allowed(uid)):
                         send_subscription_required(message.chat.id)
                     continue
-            elif callback is not None and (callback.data or "") != "check_sub":
+            elif callback is not None:
+                data = callback.data or ""
                 uid = callback.from_user.id if callback.from_user else callback.message.chat.id
-                if not is_subscribed(uid):
-                    try:
-                        # تنبيه منبثق فقط، بدون رسالة جديدة في المحادثة
-                        bot.answer_callback_query(
-                            callback.id,
-                            "🔒 اشترك بالقنوات ثم أرسل /start في خاص البوت",
-                            show_alert=True,
-                        )
-                    except Exception:
-                        pass
-                    continue
+                if data != "check_sub":
+                    if not check_access(uid):
+                        try:
+                            bot.answer_callback_query(
+                                callback.id,
+                                "🔒 اشترك بالقنوات ثم أرسل /start في خاص البوت",
+                                show_alert=True,
+                            )
+                        except Exception:
+                            pass
+                        continue
+                    # أي زر غير أزرار الأوضاع يلغي أوضاع الانتظار (بلاغ/بحث)
+                    if data not in ("menu_search", "menu_report", "menu_bypass"):
+                        clear_modes(uid)
         except Exception as e:
             print(f"خطأ في التحقق من الاشتراك: {e}")
             continue
@@ -743,8 +798,7 @@ def handle_bypass_request(message, uid):
 @bot.message_handler(commands=["start"])
 def send_welcome(message):
     uid = message.from_user.id if message.from_user else message.chat.id
-    report_mode.discard(uid)
-    bypass_mode.discard(uid)
+    clear_modes(uid)
 
     user = message.from_user
     name = html.escape(user.first_name) if user and user.first_name else "عزيزي المستخدم"
@@ -778,12 +832,12 @@ def search_scriptblox(message):
         return
 
     # وضع تجاوز مفتاح دلتا: الرسالة المتوقعة هي الرابط
-    if uid in bypass_mode:
+    if message.chat.type == "private" and mode_active(bypass_mode, uid):
         handle_bypass_request(message, uid)
         return
 
     # وضع البلاغ: أي رسالة يرسلها المستخدم تذهب للإدارة
-    if uid in report_mode:
+    if message.chat.type == "private" and mode_active(report_mode, uid):
         forward_report(message)
         return
 
@@ -811,13 +865,19 @@ def search_scriptblox(message):
         run_scriptblox_search(message, uid, quick_query)
         return
 
+    # في الخاص: بعد ضغط زر البحث، أي نص = اسم الماب مباشرة
+    if message.chat.type == "private" and mode_active(search_mode, uid):
+        search_mode.discard(uid)
+        run_scriptblox_search(message, uid, query)
+        return
+
     # أي رسالة ثانية غير "بحث <اسم>" أو "سكربتات": في القروب نتجاهلها بصمت،
     # وفي الخاص نذكّره بالصيغة الصحيحة (بدون تفعيل أي وضع انتظار)
     if message.chat.type in ("group", "supergroup"):
         return
     bot.send_message(
         message.chat.id,
-        "✍️ اكتب «بحث» واسم الماب في نفس الرسالة، مثال:\nبحث Blox Fruits\n\n"
+        "🔍 اضغط زر «البحث بالذكاء الاصطناعي» ثم اكتب اسم الماب.\n\n"
         "أو اختر من القائمة 👇",
         reply_markup=main_menu_markup(),
     )
@@ -885,8 +945,10 @@ def run_scriptblox_search(message, uid, query):
 
 @bot.message_handler(
     content_types=["photo", "video", "document", "voice", "audio", "video_note", "sticker"],
-    func=lambda message: (message.from_user.id if message.from_user else message.chat.id)
-    in report_mode,
+    func=lambda message: message.chat.type == "private"
+    and mode_active(
+        report_mode, message.from_user.id if message.from_user else message.chat.id
+    ),
 )
 def report_media(message):
     forward_report(message)
@@ -894,12 +956,17 @@ def report_media(message):
 
 @bot.callback_query_handler(func=lambda call: call.data == "menu_search")
 def handle_menu_search(call):
-    report_mode.discard(call.from_user.id if call.from_user else call.message.chat.id)
-    bypass_mode.discard(call.from_user.id if call.from_user else call.message.chat.id)
-    bot.send_message(
-        call.message.chat.id,
-        "🔍 اكتب «بحث» واسم الماب في نفس الرسالة، مثال:\nبحث Blox Fruits",
-    )
+    uid = call.from_user.id if call.from_user else call.message.chat.id
+    report_mode.discard(uid)
+    bypass_mode.discard(uid)
+    if call.message.chat.type == "private":
+        # في الخاص: يكتب اسم الماب مباشرة بدون كلمة «بحث»
+        set_mode(search_mode, uid)
+        text = "🔍 اكتب اسم الماب الآن، مثال:\nBlox Fruits"
+    else:
+        # في القروب: «بحث» + اسم الماب
+        text = "🔍 اكتب «بحث» واسم الماب في نفس الرسالة، مثال:\nبحث Blox Fruits"
+    bot.send_message(call.message.chat.id, text)
     try:
         bot.answer_callback_query(call.id)
     except Exception:
@@ -909,8 +976,17 @@ def handle_menu_search(call):
 @bot.callback_query_handler(func=lambda call: call.data == "menu_report")
 def handle_menu_report(call):
     uid = call.from_user.id if call.from_user else call.message.chat.id
-    report_mode.add(uid)
+    if call.message.chat.type != "private":
+        try:
+            bot.answer_callback_query(
+                call.id, "📩 إرسال البلاغ من خاص البوت فقط.", show_alert=True
+            )
+        except Exception:
+            pass
+        return
+    set_mode(report_mode, uid)
     bypass_mode.discard(uid)
+    search_mode.discard(uid)
     bot.send_message(call.message.chat.id, REPORT_PROMPT, parse_mode="HTML")
     try:
         bot.answer_callback_query(call.id)
@@ -939,7 +1015,7 @@ def handle_menu_hacks(call):
 @bot.callback_query_handler(func=lambda call: call.data == "menu_bypass")
 def handle_menu_bypass(call):
     uid = call.from_user.id if call.from_user else call.message.chat.id
-    bypass_mode.add(uid)
+    set_mode(bypass_mode, uid)
     report_mode.discard(uid)
     bot.send_message(
         call.message.chat.id,
